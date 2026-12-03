@@ -31,7 +31,7 @@ jobs:
           cp app/src/main/assets/extract.js web/extract.js
           cp app/src/main/res/font/rubik.ttf web/rubik.ttf
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: web
       - id: deploy
