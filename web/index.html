@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ציד דירות</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231F3A5F'/%3E%3Cpath d='M32 14 15 29h4v20h26V29h4Z' fill='white'/%3E%3Cpath d='M28 38h8v11h-8z' fill='%231F3A5F'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family: "Rubik"; src: url("rubik.ttf") format("truetype"); font-weight: 300 900; font-display: swap; }
+
+:root {
+  --ink: #1F3A5F; --ink-deep: #142740; --ink-soft: #DCE6F2;
+  --brass: #C9971C; --brass-soft: #F6E7BE;
+  --paper: #F1F4F7; --card: #FFFFFF; --text: #17212B; --muted: #5C6875;
+  --line: #D3DBE3; --heart: #D64560; --danger: #B3261E;
+  --s-interested: #1F3A5F; --s-visit: #1F7A8C; --s-visited: #6A55A8; --s-offer: #B8621B; --s-no: #8C98A5;
+  --radius-l: 22px; --radius-m: 14px; --radius-s: 8px;
+  --shadow: 0 1px 2px rgba(20,39,64,.06), 0 6px 18px rgba(20,39,64,.06);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--text); font-family: "Rubik", system-ui, sans-serif; font-size: 15px; line-height: 1.5; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--ink) 45%, transparent); outline-offset: 2px; }
+.hidden { display: none !important; }
+
+/* ---------- Top bar ---------- */
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top-inner { max-width: 1440px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 16px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 22px; letter-spacing: -.3px; white-space: nowrap; }
+.brand-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--ink); display: grid; place-items: center; }
+.search { flex: 1; max-width: 460px; display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 0 14px; height: 42px; }
+.search input { border: 0; outline: 0; background: transparent; flex: 1; min-width: 0; }
+.spacer { flex: 1; }
+.btn { border: 1px solid var(--line); background: var(--card); border-radius: 999px; height: 42px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: #fff; }
+.btn.primary:hover { background: var(--ink-deep); }
+.btn.danger { color: var(--danger); }
+.btn.small { height: 34px; padding: 0 12px; font-size: 14px; }
+.icon-btn { width: 42px; padding: 0; justify-content: center; }
+.seg { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: transparent; border-radius: 999px; padding: 6px 14px; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+select.btn { appearance: none; padding-inline-end: 30px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235C6875' stroke-width='1.6' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: left 12px center; }
+.people { display: flex; align-items: center; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 14px; border: 2px solid var(--paper); margin-inline-start: -8px; }
+.avatar:first-child { margin-inline-start: 0; }
+
+/* ---------- Filters ---------- */
+main { max-width: 1440px; margin: 0 auto; padding: 22px 28px 80px; }
+.toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 14px; display: inline-flex; align-items: center; gap: 7px; color: var(--text); }
+.chip .n { color: var(--muted); font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.chip[aria-pressed="true"] .n { color: #c9d6e6; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.summary { color: var(--muted); margin-inline-start: auto; }
+
+/* ---------- Cards ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 22px; }
+.card { background: var(--card); border-radius: var(--radius-l); overflow: hidden; box-shadow: var(--shadow); cursor: pointer; display: flex; flex-direction: column; transition: transform .15s ease; }
+.card:hover { transform: translateY(-2px); }
+.card.dim .title { color: var(--muted); }
+.photo { position: relative; aspect-ratio: 16 / 10; background: var(--ink-soft); overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo::after { content: ""; position: absolute; inset: auto 0 0 0; height: 45%; background: linear-gradient(transparent, rgba(0,0,0,.35)); pointer-events: none; }
+.ph-empty { position: absolute; inset: 0; display: grid; place-items: center; color: color-mix(in srgb, var(--ink) 45%, transparent); }
+.pill { position: absolute; top: 12px; inset-inline-start: 12px; z-index: 2; background: rgba(255,255,255,.94); border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+.heart { position: absolute; top: 10px; inset-inline-end: 10px; z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.94); display: grid; place-items: center; color: var(--muted); }
+.heart.on { color: var(--heart); }
+.count { position: absolute; bottom: 14px; inset-inline-end: 14px; z-index: 2; color: #fff; font-size: 13px; }
+
+/* The key tag: price on an ink tag with a brass ring */
+.tag { position: absolute; bottom: 12px; inset-inline-start: 12px; z-index: 2; }
+.keytag { display: inline-flex; align-items: center; gap: 10px; background: var(--ink); color: #fff; height: 34px; padding-inline: 10px 16px;
+  border-start-start-radius: 6px; border-end-start-radius: 6px; border-start-end-radius: 17px; border-end-end-radius: 17px;
+  font-weight: 700; font-size: 17px; box-shadow: 0 2px 6px rgba(0,0,0,.2); white-space: nowrap; }
+.keytag::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-deep); box-shadow: 0 0 0 2.5px var(--brass); flex: none; }
+.keytag.large { height: 44px; font-size: 23px; padding-inline: 12px 22px; border-start-end-radius: 22px; border-end-end-radius: 22px; }
+.keytag.none { background: var(--muted); }
+
+.body { padding: 13px 16px 15px; display: flex; flex-direction: column; gap: 3px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.title { font-weight: 600; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.addr { color: var(--muted); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.facts { display: flex; gap: 18px; border-top: 1px solid var(--line); margin-top: 9px; padding-top: 9px; font-size: 14px; }
+.facts span { display: inline-flex; align-items: center; gap: 5px; }
+.stars { color: var(--brass); letter-spacing: 1px; white-space: nowrap; }
+.stars .off { color: var(--line); }
+
+/* ---------- Table ---------- */
+.table-wrap { background: var(--card); border-radius: var(--radius-l); box-shadow: var(--shadow); overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 12px; text-align: start; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 500; color: var(--muted); cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--card); }
+th[aria-sort] { color: var(--ink); }
+tr.r { cursor: pointer; }
+tr.r:hover td { background: #f7f9fb; }
+td.num { font-variant-numeric: tabular-nums; }
+td.thumb { width: 72px; padding-block: 6px; }
+td.thumb div { width: 64px; height: 42px; border-radius: 8px; overflow: hidden; background: var(--ink-soft); }
+td.thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ---------- Empty / join ---------- */
+.empty { text-align: center; padding: 80px 20px; color: var(--muted); }
+.empty h2 { color: var(--text); margin: 14px 0 6px; font-size: 24px; }
+.join { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.join-card { background: var(--card); border-radius: 28px; box-shadow: var(--shadow); padding: 36px; width: min(460px, 100%); }
+.join-card h1 { margin: 18px 0 4px; font-size: 30px; letter-spacing: -.5px; }
+.join-card p { color: var(--muted); margin: 0 0 22px; }
+label.f { display: block; margin-bottom: 14px; }
+label.f span { display: block; font-size: 14px; color: var(--muted); margin-bottom: 5px; }
+.input, textarea.input, select.input { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); }
+.input:focus { border-color: var(--ink); outline: none; }
+.code-input { font-size: 22px; letter-spacing: 3px; text-align: center; direction: ltr; text-transform: uppercase; }
+.or { text-align: center; color: var(--muted); margin: 18px 0; font-size: 14px; }
+.error { color: var(--danger); font-size: 14px; min-height: 20px; }
+
+/* ---------- Drawer ---------- */
+.scrim { position: fixed; inset: 0; background: rgba(15,24,34,.38); z-index: 40; }
+.drawer { position: fixed; top: 0; bottom: 0; inset-inline-end: 0; width: min(640px, 100vw); background: var(--paper); z-index: 41; display: flex; flex-direction: column; box-shadow: -10px 0 40px rgba(0,0,0,.18); }
+.drawer-head { display: flex; align-items: center; gap: 10px; padding: 14px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+.drawer-head h2 { margin: 0; font-size: 19px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-body { overflow: auto; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.drawer-body > * { flex-shrink: 0; }
+.panel label.f { margin-bottom: 0; }
+.drawer-foot { display: flex; gap: 10px; padding: 14px 20px; background: var(--card); border-top: 1px solid var(--line); }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.gallery .g { position: relative; aspect-ratio: 4/3; border-radius: 12px; overflow: hidden; background: var(--ink-soft); }
+.gallery img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.gallery .x { position: absolute; top: 6px; inset-inline-end: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; line-height: 1; }
+.gallery .g.pending { outline: 2px dashed var(--brass); outline-offset: -2px; }
+.gallery .add { border: 2px dashed var(--line); background: transparent; border-radius: 12px; color: var(--muted); aspect-ratio: 4/3; }
+.hero { border-radius: 18px; overflow: hidden; aspect-ratio: 16/9; background: var(--ink-soft); position: relative; }
+.hero img { width: 100%; height: 100%; object-fit: cover; }
+.panel { background: var(--card); border-radius: var(--radius-m); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.panel h3 { margin: 0; font-size: 16px; color: var(--ink); font-weight: 600; }
+.cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.status-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.status-row button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 13px; }
+.status-row button[aria-pressed="true"] { color: #fff; border-color: transparent; }
+.rate button { border: 0; background: none; font-size: 26px; color: var(--line); padding: 0 1px; }
+.rate button.on { color: var(--brass); }
+.contact-actions { display: flex; gap: 8px; }
+.contact-actions a { flex: 1; text-align: center; text-decoration: none; color: #fff; border-radius: 12px; padding: 9px; font-weight: 500; }
+.meta { color: var(--muted); font-size: 13px; }
+.found { background: var(--brass-soft); border-radius: var(--radius-m); padding: 12px 16px; font-size: 14px; }
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 60; display: grid; place-items: center; }
+.lightbox img { max-width: 94vw; max-height: 90vh; object-fit: contain; }
+.lightbox button { position: absolute; top: 18px; inset-inline-end: 18px; }
+
+/* ---------- Settings / bookmarklet ---------- */
+.bm { display: inline-flex; align-items: center; gap: 8px; background: var(--ink); color: #fff; text-decoration: none; border-radius: 999px; padding: 10px 18px; font-weight: 600; cursor: grab; }
+.steps { margin: 0; padding-inline-start: 20px; color: var(--muted); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: #fff; padding: 10px 18px; border-radius: 999px; z-index: 70; font-size: 14px; }
+
+@media (max-width: 760px) {
+  .top-inner { flex-wrap: wrap; padding: 12px 16px; }
+  .search { order: 5; max-width: none; flex-basis: 100%; }
+  main { padding: 16px; }
+  .cols { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }
+</style>
+</head>
+<body>
+
+<!-- ============ Join ============ -->
+<section id="join" class="join hidden">
+  <div class="join-card">
+    <div class="brand"><span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h14v-9h3Z" fill="#fff"/></svg></span></div>
+    <h1>ציד דירות במחשב</h1>
+    <p>כל הדירות מהחיפוש המשותף, על מסך גדול. משתמשים באותו קוד כמו באפליקציה.</p>
+    <label class="f"><span>השם שלך</span><input id="j-name" class="input" placeholder="למשל דנה" autocomplete="given-name"></label>
+    <label class="f"><span>קוד החיפוש</span><input id="j-code" class="input code-input" placeholder="XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"></label>
+    <div class="error" id="j-err"></div>
+    <button id="j-join" class="btn primary" style="width:100%;justify-content:center;height:48px">כניסה לחיפוש</button>
+    <div class="or">אין עדיין קוד? אפשר לפתוח חיפוש באפליקציה (סמל האנשים) או כאן</div>
+    <button id="j-new" class="btn" style="width:100%;justify-content:center">פתיחת חיפוש משותף חדש</button>
+  </div>
+</section>
+
+<!-- ============ App ============ -->
+<div id="app" class="hidden">
+  <header class="top">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-mark"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h14v-9h3Z" fill="#fff"/></svg></span>ציד דירות</div>
+      <label class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="q" placeholder="חיפוש כתובת, עיר, בעלים, הערות" aria-label="חיפוש">
+      </label>
+      <div class="spacer"></div>
+      <div class="seg" role="group" aria-label="תצוגה">
+        <button id="v-grid" aria-pressed="true">כרטיסים</button>
+        <button id="v-table" aria-pressed="false">טבלה</button>
+      </div>
+      <select id="sort" class="btn" aria-label="מיון">
+        <option value="new">החדשות קודם</option>
+        <option value="plow">המחיר הנמוך</option>
+        <option value="phigh">המחיר הגבוה</option>
+        <option value="ppm">מחיר למ״ר</option>
+        <option value="rate">הדירוג הגבוה</option>
+        <option value="upd">עודכנו לאחרונה</option>
+      </select>
+      <div class="people" id="people" title="משתתפים"></div>
+      <button class="btn icon-btn" id="b-settings" aria-label="הגדרות והוספה מהדפדפן"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+      <button class="btn primary" id="b-add">+ הוספת דירה</button>
+    </div>
+  </header>
+  <main>
+    <div class="toolbar" id="chips"></div>
+    <div id="list"></div>
+  </main>
+</div>
+
+<div id="overlay"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, Bytes }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAAgGYguCw2fk5DfKOHn21G-CNlJsxo_i4",
+  authDomain: "house-hunt-2321c.firebaseapp.com",
+  projectId: "house-hunt-2321c",
+  storageBucket: "house-hunt-2321c.firebasestorage.app",
+  messagingSenderId: "6262914307",
+  appId: "1:6262914307:web:6bde0468d4510719557d36",
+};
+
+const STATUSES = [
+  ["INTERESTED", "מעניין", "var(--s-interested)"],
+  ["VISIT_PLANNED", "נקבע ביקור", "var(--s-visit)"],
+  ["VISITED", "ביקרנו", "var(--s-visited)"],
+  ["OFFER_MADE", "הגשנו הצעה", "var(--s-offer)"],
+  ["NOT_FOR_ME", "לא בשבילנו", "var(--s-no)"],
+];
+const statusOf = (k) => STATUSES.find((s) => s[0] === k) || STATUSES[0];
+const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const AVATAR_COLORS = ["#1F3A5F", "#1F7A8C", "#6A55A8", "#B8621B", "#3D6B3A"];
+
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtPrice = (p) => (p == null || p === "" ? "עוד אין מחיר" : Number(p).toLocaleString("en-US") + " ₪");
+const displayName = (h) => h.title || h.address || "דירה ללא שם";
+const fullAddress = (h) => [h.address, h.city].filter(Boolean).join(", ");
+const ppm = (h) => (h.price && Number(h.sizeSqm) > 0 ? Math.round(h.price / Number(h.sizeSqm)) : null);
+const hash = (s) => { let x = 0; for (const c of s) x = (x * 31 + c.charCodeAt(0)) | 0; return Math.abs(x); };
+const avatar = (name) => `<span class="avatar" style="background:${AVATAR_COLORS[hash(name.trim()) % AVATAR_COLORS.length]}" title="${esc(name)}">${esc((name.trim()[0] || "?").toUpperCase())}</span>`;
+const stars = (n) => `<span class="stars" aria-label="${n} כוכבים">${"★".repeat(n)}<span class="off">${"★".repeat(5 - n)}</span></span>`;
+const normCode = (s) => { const c = (s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length === 12 && [...c].every((ch) => ALPHABET.includes(ch)) ? c : null; };
+const prettyCode = (c) => c.match(/.{4}/g).join("-");
+const uid4 = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2600); }
+
+const ICON = {
+  bed: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 18h18M3 14h18M6 10V7h5v3"/></svg>',
+  size: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h4M4 14h2M9 4v3M14 4v2"/></svg>',
+  floor: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><path d="M4 20h4v-4h4v-4h4V8h4"/></svg>',
+  pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#5C6875"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>',
+  heart: (on) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9Z"/></svg>`,
+  house: '<svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v9h14v-9h3Z"/></svg>',
+};
+
+// ================= Data layer =================
+// Two implementations with the same shape: Firestore (real) and an in-memory demo (?demo).
+function firestoreStore() {
+  const fb = initializeApp(firebaseConfig);
+  const auth = getAuth(fb);
+  const db = getFirestore(fb);
+  let code = null, unsubs = [];
+  const photoCache = new Map();
+  return {
+    async signIn() { return (auth.currentUser || (await signInAnonymously(auth)).user).uid; },
+    async exists(c) { await this.signIn(); return (await getDoc(doc(db, "hunts", c))).exists(); },
+    async create(c, name) { const u = await this.signIn(); await setDoc(doc(db, "hunts", c), { createdAt: Date.now(), members: { [u]: name } }); },
+    async join(c, name) { const u = await this.signIn(); await updateDoc(doc(db, "hunts", c), { [`members.${u}`]: name }); },
+    listen(c, onHouses, onMembers, onError) {
+      code = c; unsubs.forEach((u) => u()); unsubs = [];
+      unsubs.push(onSnapshot(collection(db, "hunts", c, "houses"), (snap) => {
+        onHouses(snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((h) => !h.deleted));
+      }, onError));
+      unsubs.push(onSnapshot(doc(db, "hunts", c), (d) => onMembers([...new Set(Object.values(d.data()?.members || {}).filter(Boolean))]), onError));
+    },
+    async save(h) { await setDoc(doc(db, "hunts", code, "houses", h.id), h, { merge: true }); },
+    async remove(h, by) {
+      await setDoc(doc(db, "hunts", code, "houses", h.id), { id: h.id, deleted: true, updatedAt: Date.now(), updatedBy: by });
+      (h.photos || []).forEach((p) => deleteDoc(doc(db, "hunts", code, "photos", p)).catch(() => {}));
+    },
+    async deletePhoto(name) { await deleteDoc(doc(db, "hunts", code, "photos", name)).catch(() => {}); },
+    async photoURL(name) {
+      if (photoCache.has(name)) return photoCache.get(name);
+      const p = getDoc(doc(db, "hunts", code, "photos", name)).then((d) => {
+        const b = d.data()?.data;
+        if (!b) { photoCache.delete(name); return null; }
+        return URL.createObjectURL(new Blob([b.toUint8Array()], { type: "image/jpeg" }));
+      }).catch(() => { photoCache.delete(name); return null; });
+      photoCache.set(name, p);
+      return p;
+    },
+    async uploadPhoto(file, houseId) {
+      const bytes = await shrink(file);
+      const name = uid4() + ".jpg";
+      await setDoc(doc(db, "hunts", code, "photos", name), { house: houseId, data: Bytes.fromUint8Array(bytes) });
+      photoCache.set(name, Promise.resolve(URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }))));
+      return name;
+    },
+  };
+}
+
+function demoStore() {
+  const svg = (a, b) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 100'><rect width='160' height='100' fill='${a}'/><rect y='62' width='160' height='38' fill='${b}'/><path d='M40 62V38l25-18 25 18v24z' fill='#fff' opacity='.85'/><rect x='58' y='46' width='14' height='16' fill='${a}'/></svg>`);
+  const P = { a: svg("#9BB7D4", "#6E8B5A"), b: svg("#E3C9A6", "#8A7B6A"), c: svg("#B9C8D8", "#55708C"), d: svg("#D7D2C8", "#A59B8C") };
+  const now = Date.now();
+  let houses = [
+    { id: "1", title: "4 חדרים מוארת עם מרפסת", address: "הרצל 12", city: "רמת גן", price: 2450000, rooms: "4", sizeSqm: "102", floor: "3", status: "VISIT_PLANNED", rating: 4, favorite: true, ownerName: "משה לוי", ownerPhone: "050-1234567", links: ["https://www.yad2.co.il/item/abc"], notes: "ביקור ביום ראשון ב־18:00. לשאול על חניה.", photos: ["a", "b"], createdAt: now - 864e5 * 2, updatedAt: now - 36e5, addedBy: "דנה", updatedBy: "אבי" },
+    { id: "2", title: "", address: "ויצמן 20", city: "כפר סבא", price: 3200000, rooms: "5", sizeSqm: "160", floor: "7", status: "INTERESTED", rating: 3, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: ["c"], createdAt: now - 864e5, updatedAt: now - 864e5, addedBy: "אבי", updatedBy: "אבי" },
+    { id: "3", title: "3.5 חדרים ליד הפארק", address: "ביאליק 5", city: "גבעתיים", price: 1980000, rooms: "3.5", sizeSqm: "78", floor: "1", status: "VISITED", rating: 5, favorite: true, ownerName: "רונית", ownerPhone: "052-7654321", links: [], notes: "שקטה מאוד, מטבח צריך שיפוץ.", photos: ["d"], createdAt: now - 864e5 * 5, updatedAt: now - 864e5 * 3, addedBy: "דנה", updatedBy: "דנה" },
+    { id: "4", title: "דירת גן", address: "הנשיא 8", city: "רעננה", price: null, rooms: "4", sizeSqm: "", floor: "קרקע", status: "NOT_FOR_ME", rating: 1, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: [], createdAt: now - 864e5 * 9, updatedAt: now - 864e5 * 9, addedBy: "אבי", updatedBy: "אבי" },
+  ];
+  let cb = () => {};
+  return {
+    async exists() { return true; }, async create() {}, async join() {}, async signIn() { return "demo"; },
+    listen(c, onHouses, onMembers) { cb = onHouses; onHouses(houses); onMembers(["דנה", "אבי"]); },
+    async save(h) { houses = houses.filter((x) => x.id !== h.id).concat([h]); cb(houses); },
+    async remove(h) { houses = houses.filter((x) => x.id !== h.id); cb(houses); },
+    async deletePhoto() {},
+    async photoURL(n) { return P[n] || null; },
+    async uploadPhoto(file) { const n = uid4(); P[n] = URL.createObjectURL(file); return n; },
+  };
+}
+
+/** Resize to 1600px and JPEG-compress under ~900 KB, like the phone app does. */
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  let scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  for (let q = 0.82; ; q -= 0.1) {
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", Math.max(q, 0.45)));
+    if (blob.size <= 900000 || (q <= 0.45 && scale < 0.4)) return new Uint8Array(await blob.arrayBuffer());
+    if (q <= 0.45) { scale *= 0.75; q = 0.92; }
+  }
+}
+
+// ================= State =================
+const demo = new URLSearchParams(location.search).has("demo");
+const store = demo ? demoStore() : firestoreStore();
+const S = {
+  houses: [], members: [], q: "", filter: "ALL", sort: localStorage.getItem("hh.sort") || "new",
+  view: localStorage.getItem("hh.view") || "grid", tableSort: null,
+  name: localStorage.getItem("hh.name") || "", code: localStorage.getItem("hh.code") || null,
+};
+let pendingAdd = null;
+if (location.hash.startsWith("#add=")) {
+  try { pendingAdd = JSON.parse(decodeURIComponent(location.hash.slice(5))); } catch (e) { /* ignore */ }
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+// ================= Join =================
+function showJoin() {
+  $("#join").classList.remove("hidden"); $("#app").classList.add("hidden");
+  $("#j-name").value = S.name; $("#j-code").value = S.code ? prettyCode(S.code) : "";
+}
+async function enter(code) {
+  S.code = code; localStorage.setItem("hh.code", code);
+  $("#join").classList.add("hidden"); $("#app").classList.remove("hidden");
+  store.listen(code, (hs) => { S.houses = hs; render(); }, (m) => { S.members = m; renderPeople(); }, (e) => {
+    console.error(e); toast(e.code === "permission-denied" ? "אין גישה לחיפוש הזה" : "בעיה בחיבור");
+  });
+  if (pendingAdd) { const p = pendingAdd; pendingAdd = null; openDrawer(null, p); }
+}
+$("#j-join").onclick = async () => {
+  const name = $("#j-name").value.trim(), code = normCode($("#j-code").value);
+  if (!name) return ($("#j-err").textContent = "כתבו את השם שלכם, כדי שיהיה ברור מי הוסיף מה.");
+  if (!code) return ($("#j-err").textContent = "הקוד לא נראה תקין. יש בו 12 אותיות ומספרים.");
+  $("#j-err").textContent = "מתחברים…";
+  try {
+    if (!(await store.exists(code))) return ($("#j-err").textContent = "לא נמצא חיפוש עם הקוד הזה.");
+    await store.join(code, name);
+    S.name = name; localStorage.setItem("hh.name", name); $("#j-err").textContent = "";
+    enter(code);
+  } catch (e) { console.error(e); $("#j-err").textContent = friendly(e); }
+};
+$("#j-new").onclick = async () => {
+  const name = $("#j-name").value.trim();
+  if (!name) return ($("#j-err").textContent = "כתבו את השם שלכם קודם.");
+  const code = Array.from(crypto.getRandomValues(new Uint32Array(12)), (n) => ALPHABET[n % ALPHABET.length]).join("");
+  try {
+    await store.create(code, name);
+    S.name = name; localStorage.setItem("hh.name", name);
+    enter(code); openSettings();
+  } catch (e) { console.error(e); $("#j-err").textContent = friendly(e); }
+};
+function friendly(e) {
+  const m = String(e?.code || e?.message || "");
+  if (m.includes("permission")) return "השירות סירב לגישה. בדקו שכללי Firestore פורסמו.";
+  if (m.includes("operation-not-allowed") || m.includes("admin-restricted")) return "הכניסה האנונימית כבויה ב־Firebase.";
+  if (m.includes("network") || m.includes("unavailable")) return "אין חיבור לאינטרנט.";
+  return "משהו השתבש. נסו שוב.";
+}
+
+// ================= List =================
+function visible() {
+  const q = S.q.trim().toLowerCase();
+  let list = S.houses.filter((h) => S.filter === "ALL" || (S.filter === "FAV" ? h.favorite : h.status === S.filter));
+  if (q) list = list.filter((h) => [h.title, h.address, h.city, h.ownerName, h.ownerPhone, h.notes].some((v) => (v || "").toLowerCase().includes(q)));
+  const by = {
+    new: (a, b) => (b.createdAt || 0) - (a.createdAt || 0),
+    upd: (a, b) => (b.updatedAt || 0) - (a.updatedAt || 0),
+    plow: (a, b) => (a.price ?? Infinity) - (b.price ?? Infinity),
+    phigh: (a, b) => (b.price ?? -1) - (a.price ?? -1),
+    ppm: (a, b) => (ppm(a) ?? Infinity) - (ppm(b) ?? Infinity),
+    rate: (a, b) => (b.rating || 0) - (a.rating || 0),
+  };
+  return list.sort(by[S.sort] || by.new);
+}
+
+function renderPeople() {
+  $("#people").innerHTML = S.members.slice(0, 4).map(avatar).join("");
+}
+
+function renderChips() {
+  const n = (f) => S.houses.filter(f).length;
+  const chip = (key, label, count, dot) => `<button class="chip" data-f="${key}" aria-pressed="${S.filter === key}">${dot ? `<span class="dot" style="background:${dot}"></span>` : ""}${esc(label)} <span class="n">${count}</span></button>`;
+  const vis = visible();
+  const prices = vis.map((h) => h.price).filter(Boolean);
+  const avg = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : null;
+  $("#chips").innerHTML =
+    chip("ALL", "הכול", S.houses.length) +
+    chip("FAV", "♥ מועדפים", n((h) => h.favorite)) +
+    STATUSES.filter(([k]) => n((h) => h.status === k) || S.filter === k).map(([k, l, c]) => chip(k, l, n((h) => h.status === k), c)).join("") +
+    `<span class="summary">${vis.length === 1 ? "דירה אחת" : vis.length + " דירות"}${avg ? `, מחיר ממוצע ${fmtPrice(avg)}` : ""}</span>`;
+  $("#chips").querySelectorAll(".chip").forEach((b) => (b.onclick = () => { S.filter = b.dataset.f; render(); }));
+}
+
+function photoInto(img, h) {
+  img.onerror = () => img.remove();
+  const first = (h.photos || [])[0];
+  if (first) store.photoURL(first).then((u) => { if (u) img.src = u; else img.remove(); });
+  else if ((h.photoUrls || [])[0]) img.src = h.photoUrls[0];
+  else img.remove();
+}
+
+function render() {
+  renderChips();
+  const list = visible();
+  const root = $("#list");
+  if (!S.houses.length) {
+    root.innerHTML = `<div class="empty">${ICON.house}<h2>מתחילים את הרשימה</h2><p>הוסיפו דירה, או השתמשו בכפתור ״הוספה לציד דירות״ בדפדפן כשאתם על מודעה ביד2 או במדלן.</p><button class="btn primary" id="e-add">+ הוספת דירה</button></div>`;
+    $("#e-add").onclick = () => openDrawer(null);
+    return;
+  }
+  if (!list.length) { root.innerHTML = `<div class="empty"><h2>לא נמצאו דירות</h2><p>נסו חיפוש או סינון אחר.</p></div>`; return; }
+  S.view === "table" ? renderTable(root, list) : renderGrid(root, list);
+}
+
+function renderGrid(root, list) {
+  root.innerHTML = `<div class="grid">${list.map((h) => {
+    const [, label, color] = statusOf(h.status);
+    const n = (h.photos || []).length || (h.photoUrls || []).length;
+    return `<article class="card${h.status === "NOT_FOR_ME" ? " dim" : ""}" data-id="${esc(h.id)}" tabindex="0">
+      <div class="photo">
+        <div class="ph-empty">${ICON.house}</div>
+        <img alt="" loading="lazy" style="position:relative">
+        <span class="pill"><span class="dot" style="background:${color}"></span>${label}</span>
+        <button class="heart${h.favorite ? " on" : ""}" data-fav="${esc(h.id)}" aria-label="${h.favorite ? "הסרה מהמועדפים" : "הוספה למועדפים"}">${ICON.heart(h.favorite)}</button>
+        <span class="tag"><span class="keytag${h.price ? "" : " none"}">${fmtPrice(h.price)}</span></span>
+        ${n > 1 ? `<span class="count">${n} תמונות</span>` : ""}
+      </div>
+      <div class="body">
+        <div class="row"><span class="title">${esc(displayName(h))}</span>${h.rating ? stars(h.rating) : ""}</div>
+        ${fullAddress(h) && fullAddress(h) !== displayName(h) ? `<div class="addr">${ICON.pin} ${esc(fullAddress(h))}</div>` : ""}
+        ${h.rooms || h.sizeSqm || h.floor ? `<div class="facts">
+          ${h.rooms ? `<span>${ICON.bed}${esc(h.rooms)} חד׳</span>` : ""}
+          ${h.sizeSqm ? `<span>${ICON.size}${esc(h.sizeSqm)} מ״ר</span>` : ""}
+          ${h.floor ? `<span>${ICON.floor}קומה ${esc(h.floor)}</span>` : ""}
+        </div>` : ""}
+      </div>
+    </article>`;
+  }).join("")}</div>`;
+  root.querySelectorAll(".card").forEach((el) => {
+    const h = S.houses.find((x) => x.id === el.dataset.id);
+    photoInto(el.querySelector("img"), h);
+    el.onclick = (e) => { if (!e.target.closest("[data-fav]")) openDrawer(h); };
+    el.onkeydown = (e) => { if (e.key === "Enter") openDrawer(h); };
+  });
+  root.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => {
+    const h = S.houses.find((x) => x.id === b.dataset.fav);
+    saveHouse({ ...h, favorite: !h.favorite });
+  }));
+}
+
+function renderTable(root, list) {
+  const cols = [
+    ["", null], ["דירה", (h) => displayName(h)], ["עיר", (h) => h.city || ""], ["מחיר", (h) => h.price ?? Infinity],
+    ["חדרים", (h) => Number(h.rooms) || 0], ["מ״ר", (h) => Number(h.sizeSqm) || 0], ["₪ למ״ר", (h) => ppm(h) ?? Infinity],
+    ["קומה", (h) => h.floor || ""], ["סטטוס", (h) => STATUSES.findIndex((s) => s[0] === h.status)], ["דירוג", (h) => -(h.rating || 0)],
+    ["עודכן", (h) => -(h.updatedAt || 0)],
+  ];
+  if (S.tableSort) {
+    const [i, dir] = S.tableSort, f = cols[i][1];
+    list = [...list].sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  }
+  const df = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "short" });
+  root.innerHTML = `<div class="table-wrap"><table><thead><tr>${cols.map(([l, f], i) =>
+    `<th ${f ? `data-c="${i}"` : ""} ${S.tableSort && S.tableSort[0] === i ? `aria-sort="${S.tableSort[1] > 0 ? "ascending" : "descending"}"` : ""}>${l}${S.tableSort && S.tableSort[0] === i ? (S.tableSort[1] > 0 ? " ▴" : " ▾") : ""}</th>`).join("")}</tr></thead><tbody>
+    ${list.map((h) => { const [, label, color] = statusOf(h.status); return `<tr class="r" data-id="${esc(h.id)}">
+      <td class="thumb"><div><img alt="" loading="lazy"></div></td>
+      <td><b>${esc(displayName(h))}</b>${h.favorite ? ' <span style="color:var(--heart)">♥</span>' : ""}<div class="meta">${esc(h.address || "")}</div></td>
+      <td>${esc(h.city || "")}</td>
+      <td class="num">${h.price ? fmtPrice(h.price) : "—"}</td>
+      <td class="num">${esc(h.rooms || "—")}</td>
+      <td class="num">${esc(h.sizeSqm || "—")}</td>
+      <td class="num">${ppm(h) ? fmtPrice(ppm(h)) : "—"}</td>
+      <td>${esc(h.floor || "—")}</td>
+      <td><span class="dot" style="background:${color}"></span> ${label}</td>
+      <td>${h.rating ? stars(h.rating) : "—"}</td>
+      <td class="meta">${h.updatedAt ? df.format(new Date(h.updatedAt)) : ""}${h.updatedBy ? `, ${esc(h.updatedBy)}` : ""}</td>
+    </tr>`; }).join("")}
+  </tbody></table></div>`;
+  root.querySelectorAll("th[data-c]").forEach((th) => (th.onclick = () => {
+    const i = Number(th.dataset.c);
+    S.tableSort = S.tableSort && S.tableSort[0] === i ? [i, -S.tableSort[1]] : [i, 1];
+    render();
+  }));
+  root.querySelectorAll("tr.r").forEach((tr) => {
+    const h = S.houses.find((x) => x.id === tr.dataset.id);
+    photoInto(tr.querySelector("img"), h);
+    tr.onclick = () => openDrawer(h);
+  });
+}
+
+async function saveHouse(h) {
+  const now = Date.now();
+  const out = { ...h, updatedAt: now, updatedBy: S.name, deleted: false };
+  if (!out.createdAt) out.createdAt = now;
+  if (!out.addedBy) out.addedBy = S.name;
+  try { await store.save(out); } catch (e) { console.error(e); toast("השמירה נכשלה: " + friendly(e)); throw e; }
+}
+
+// ================= Drawer (view + edit) =================
+function closeOverlay() { $("#overlay").innerHTML = ""; document.removeEventListener("keydown", escClose); }
+function escClose(e) { if (e.key === "Escape") closeOverlay(); }
+
+function openDrawer(house, imported) {
+  const isNew = !house;
+  const h = house ? structuredClone(house) : {
+    id: uid4(), title: "", address: "", city: "", price: null, rooms: "", sizeSqm: "", floor: "", status: "INTERESTED",
+    rating: 0, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: [], photoUrls: [],
+  };
+  if (imported) {
+    const set = (k, v) => { if (v && !h[k]) h[k] = v; };
+    set("title", imported.title); set("address", imported.address); set("city", imported.city);
+    if (imported.price && !h.price) h.price = imported.price;
+    set("rooms", imported.rooms); set("sizeSqm", imported.size); set("floor", imported.floor);
+    set("ownerName", imported.ownerName); set("ownerPhone", imported.phone);
+    if (imported.description && !h.notes) h.notes = imported.description;
+    if (imported.url && !(h.links || []).includes(imported.url)) h.links = [...(h.links || []), imported.url];
+    h.photoUrls = [...(h.photoUrls || []), ...(imported.images || [])];
+    h.pageUrl = imported.url || "";
+  }
+  const removedPhotos = [];
+  const ov = $("#overlay");
+  ov.innerHTML = `<div class="scrim"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="פרטי דירה">
+    <div class="drawer-head">
+      <h2>${isNew ? "דירה חדשה" : esc(displayName(h))}</h2>
+      ${isNew ? "" : `<button class="btn small" id="d-share">שיתוף</button>`}
+      <button class="btn icon-btn small" id="d-close" aria-label="סגירה">✕</button>
+    </div>
+    <div class="drawer-body">
+      ${imported ? `<div class="found">מילאנו ${Object.keys(imported).filter((k) => imported[k] && !["url", "found", "images"].includes(k)).length} פרטים מהמודעה${imported.images?.length ? ` ו־${imported.images.length} תמונות` : ""}. בדקו ושמרו. התמונות יישמרו בחיפוש כשאחד הטלפונים יפתח את האפליקציה.</div>` : ""}
+      <div class="hero" id="d-hero"><div class="ph-empty">${ICON.house}</div><span class="tag"><span class="keytag large${h.price ? "" : " none"}" id="d-tag">${fmtPrice(h.price)}</span></span></div>
+      <div class="panel">
+        <h3>תמונות</h3>
+        <div class="gallery" id="d-gallery"></div>
+        <input type="file" id="d-file" accept="image/*" multiple class="hidden">
+      </div>
+      <div class="panel">
+        <h3>איפה אנחנו עומדים</h3>
+        <div class="status-row" id="d-status">${STATUSES.map(([k, l, c]) => `<button data-s="${k}" data-c="${c}">${l}</button>`).join("")}</div>
+        <div class="row"><span style="flex:1">הדירוג שלנו</span><span class="rate" id="d-rate">${[1, 2, 3, 4, 5].map((i) => `<button data-r="${i}" aria-label="${i} כוכבים">★</button>`).join("")}</span>
+          <button class="btn small" id="d-fav"></button></div>
+      </div>
+      <div class="panel">
+        <h3>הפרטים</h3>
+        <label class="f"><span>שם</span><input class="input" data-k="title" placeholder="למשל ״4 חדרים מוארת ברמת גן״"></label>
+        <div class="cols2">
+          <label class="f"><span>רחוב ומספר</span><input class="input" data-k="address"></label>
+          <label class="f"><span>עיר / שכונה</span><input class="input" data-k="city"></label>
+        </div>
+        <label class="f"><span>מחיר (₪)</span><input class="input" data-k="price" inputmode="numeric"></label>
+        <div class="cols">
+          <label class="f"><span>חדרים</span><input class="input" data-k="rooms"></label>
+          <label class="f"><span>גודל במ״ר</span><input class="input" data-k="sizeSqm"></label>
+          <label class="f"><span>קומה</span><input class="input" data-k="floor"></label>
+        </div>
+        <div class="meta" id="d-ppm"></div>
+      </div>
+      <div class="panel">
+        <h3>בעלים / איש קשר</h3>
+        <div class="cols2">
+          <label class="f"><span>שם</span><input class="input" data-k="ownerName"></label>
+          <label class="f"><span>טלפון</span><input class="input" data-k="ownerPhone" dir="ltr" style="text-align:right"></label>
+        </div>
+        <div class="contact-actions" id="d-contact"></div>
+      </div>
+      <div class="panel">
+        <h3>קישורים למודעה</h3>
+        <textarea class="input" data-k="links" rows="2" dir="ltr" placeholder="https://… (אחד בכל שורה)"></textarea>
+        <div id="d-links" style="display:flex;flex-direction:column;gap:4px"></div>
+      </div>
+      <div class="panel">
+        <h3>הערות</h3>
+        <textarea class="input" data-k="notes" rows="5" placeholder="יתרונות, חסרונות, שאלות לשאול, מועדי ביקור…"></textarea>
+      </div>
+      ${isNew ? "" : `<div class="meta">${historyLine(h)}</div>`}
+    </div>
+    <div class="drawer-foot">
+      <button class="btn primary" id="d-save">${isNew ? "הוספה לרשימה" : "שמירה"}</button>
+      <button class="btn" id="d-cancel">ביטול</button>
+      <span class="spacer"></span>
+      ${isNew ? "" : `<button class="btn danger" id="d-del">מחיקה</button>`}
+    </div>
+  </aside>`;
+
+  // fill inputs
+  ov.querySelectorAll("[data-k]").forEach((el) => {
+    const k = el.dataset.k;
+    el.value = k === "links" ? (h.links || []).join("\n") : (h[k] ?? "");
+    el.oninput = () => {
+      if (k === "price") { el.value = el.value.replace(/[^\d]/g, ""); h.price = el.value ? Number(el.value) : null; }
+      else if (k === "links") h.links = el.value.split("\n").map((s) => s.trim()).filter(Boolean);
+      else h[k] = el.value;
+      refresh();
+    };
+  });
+
+  function refresh() {
+    $("#d-tag").textContent = fmtPrice(h.price);
+    $("#d-tag").classList.toggle("none", !h.price);
+    ov.querySelectorAll("#d-status button").forEach((b) => {
+      const on = b.dataset.s === h.status;
+      b.setAttribute("aria-pressed", on); b.style.background = on ? b.dataset.c : "";
+    });
+    ov.querySelectorAll("#d-rate button").forEach((b) => b.classList.toggle("on", Number(b.dataset.r) <= (h.rating || 0)));
+    $("#d-fav").innerHTML = h.favorite ? "♥ במועדפים" : "♡ למועדפים";
+    $("#d-fav").style.color = h.favorite ? "var(--heart)" : "";
+    $("#d-ppm").textContent = ppm(h) ? `${fmtPrice(ppm(h))} למ״ר` : "";
+    const ph = (h.ownerPhone || "").trim();
+    let wa = ph.replace(/\D/g, "");
+    if (!ph.startsWith("+")) { if (wa.startsWith("00")) wa = wa.slice(2); else if (wa.startsWith("0")) wa = "972" + wa.slice(1); }
+    $("#d-contact").innerHTML = ph ? `<a href="tel:${esc(ph)}" style="background:var(--ink)">חיוג</a><a href="https://wa.me/${wa}" target="_blank" rel="noopener" style="background:#1C8C4E">וואטסאפ</a>` : "";
+    $("#d-links").innerHTML = (h.links || []).map((l) => `<a href="${esc(/^https?:/.test(l) ? l : "https://" + l)}" target="_blank" rel="noopener" style="color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap" dir="ltr">${esc(l.replace(/^https?:\/\/(www\.)?/, ""))}</a>`).join("");
+  }
+
+  async function renderGallery() {
+    const g = $("#d-gallery");
+    const items = [
+      ...(h.photos || []).map((n) => ({ kind: "photo", n })),
+      ...(h.photoUrls || []).map((u) => ({ kind: "url", n: u })),
+    ];
+    g.innerHTML = items.map((it, i) => `<div class="g${it.kind === "url" ? " pending" : ""}" data-i="${i}"><img alt=""><button class="x" aria-label="הסרת תמונה">✕</button></div>`).join("")
+      + `<button class="add" id="d-addph">+ הוספת תמונות</button>`;
+    $("#d-addph").onclick = () => $("#d-file").click();
+    const hero = $("#d-hero");
+    items.forEach(async (it, i) => {
+      const box = g.querySelector(`[data-i="${i}"]`);
+      const img = box.querySelector("img");
+      img.onerror = () => { img.style.visibility = "hidden"; };
+      const url = it.kind === "photo" ? await store.photoURL(it.n) : it.n;
+      if (url) { img.src = url; img.onclick = () => lightbox(url); }
+      if (i === 0 && url) {
+        let hi = hero.querySelector("img.h");
+        if (!hi) { hi = document.createElement("img"); hi.className = "h"; hi.alt = ""; hi.style.position = "absolute"; hi.style.inset = "0"; hi.onerror = () => hi.remove(); hero.querySelector(".ph-empty").after(hi); }
+        hi.src = url;
+      }
+      box.querySelector(".x").onclick = () => {
+        if (it.kind === "photo") { h.photos = h.photos.filter((x) => x !== it.n); removedPhotos.push(it.n); }
+        else h.photoUrls = h.photoUrls.filter((x) => x !== it.n);
+        hero.querySelector("img.h")?.remove();
+        renderGallery();
+      };
+    });
+  }
+
+  $("#d-file").onchange = async (e) => {
+    const files = [...e.target.files]; e.target.value = "";
+    toast(`מעלים ${files.length} תמונות…`);
+    for (const f of files) {
+      try { h.photos = [...(h.photos || []), await store.uploadPhoto(f, h.id)]; renderGallery(); }
+      catch (err) { console.error(err); toast("העלאת תמונה נכשלה"); }
+    }
+  };
+  ov.querySelectorAll("#d-status button").forEach((b) => (b.onclick = () => { h.status = b.dataset.s; refresh(); }));
+  ov.querySelectorAll("#d-rate button").forEach((b) => (b.onclick = () => { const r = Number(b.dataset.r); h.rating = h.rating === r ? 0 : r; refresh(); }));
+  $("#d-fav").onclick = () => { h.favorite = !h.favorite; refresh(); };
+  $("#d-close").onclick = $("#d-cancel").onclick = closeOverlay;
+  ov.querySelector(".scrim").onclick = closeOverlay;
+  document.addEventListener("keydown", escClose);
+  $("#d-save").onclick = async () => {
+    if (!h.title && !h.address) return toast("קודם הוסיפו שם או כתובת");
+    $("#d-save").disabled = true;
+    try {
+      await saveHouse(h);
+      removedPhotos.forEach((n) => store.deletePhoto(n));
+      toast(isNew ? "הדירה נוספה" : "נשמר");
+      closeOverlay();
+    } catch (e) { $("#d-save").disabled = false; }
+  };
+  if (!isNew) {
+    $("#d-del").onclick = async () => {
+      if (!confirm(`למחוק את ״${displayName(h)}״ אצל כל המשתתפים בחיפוש? אי אפשר לבטל את זה.`)) return;
+      await store.remove(house, S.name); toast("הדירה נמחקה"); closeOverlay();
+    };
+    $("#d-share").onclick = async () => {
+      const text = summary(h);
+      try { if (navigator.share) await navigator.share({ title: displayName(h), text }); else { await navigator.clipboard.writeText(text); toast("הפרטים הועתקו, אפשר להדביק בוואטסאפ"); } } catch (e) { /* cancelled */ }
+    };
+  }
+  refresh(); renderGallery();
+  ov.querySelector('[data-k="title"]').focus({ preventScroll: true });
+}
+
+function historyLine(h) {
+  const df = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
+  let s = h.createdAt ? `נוספה ${df.format(new Date(h.createdAt))}${h.addedBy ? ` על ידי ${esc(h.addedBy)}` : ""}` : "";
+  if (h.updatedAt && h.updatedAt - (h.createdAt || 0) > 60000) s += `. נערכה לאחרונה ${df.format(new Date(h.updatedAt))}${h.updatedBy ? ` על ידי ${esc(h.updatedBy)}` : ""}`;
+  return s ? s + "." : "";
+}
+
+function summary(h) {
+  const lines = [`🏠 ${displayName(h)}`];
+  if (fullAddress(h) && fullAddress(h) !== displayName(h)) lines.push(`📍 ${fullAddress(h)}`);
+  lines.push(`💰 ${fmtPrice(h.price)}`);
+  const f = [h.rooms && `${h.rooms} חדרים`, h.sizeSqm && `${h.sizeSqm} מ״ר`, h.floor && `קומה ${h.floor}`].filter(Boolean);
+  if (f.length) lines.push(`📐 ${f.join(", ")}`);
+  lines.push(`סטטוס: ${statusOf(h.status)[1]}${h.rating ? ", " + "★".repeat(h.rating) : ""}`);
+  if (h.ownerName || h.ownerPhone) lines.push(`📞 ${[h.ownerName, h.ownerPhone].filter(Boolean).join(" ")}`);
+  (h.links || []).forEach((l) => lines.push(l));
+  if (h.notes) lines.push("", h.notes);
+  return lines.join("\n");
+}
+
+function lightbox(url) {
+  const d = document.createElement("div");
+  d.className = "lightbox";
+  d.innerHTML = `<img src="${esc(url)}" alt=""><button class="btn">סגירה</button>`;
+  d.onclick = () => d.remove();
+  document.body.append(d);
+}
+
+// ================= Settings + bookmarklet =================
+async function openSettings() {
+  const here = location.origin + location.pathname;
+  let href = "#";
+  try {
+    const src = (await (await fetch("extract.js", { cache: "no-store" })).text()).trim().replace(/;\s*$/, "");
+    const code = `(function(){try{var r=${src};window.open(${JSON.stringify(here)}+'#add='+encodeURIComponent(r),'_blank');}catch(e){alert('ציד דירות: לא הצלחנו לקרוא את העמוד');}})()`;
+    href = "javascript:" + encodeURIComponent(code);
+  } catch (e) { console.error(e); }
+  const ov = $("#overlay");
+  ov.innerHTML = `<div class="scrim"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="הגדרות">
+    <div class="drawer-head"><h2>הגדרות</h2><button class="btn icon-btn small" id="s-close" aria-label="סגירה">✕</button></div>
+    <div class="drawer-body">
+      <div class="panel">
+        <h3>הוספת דירות ישר מהאתר</h3>
+        <p style="margin:0">גררו את הכפתור הזה לסרגל הסימניות של הדפדפן (Ctrl+Shift+B מציג את הסרגל):</p>
+        <div><a class="bm" href="${esc(href)}" onclick="event.preventDefault();alert('גררו את הכפתור לסרגל הסימניות, ואז לחצו עליו כשאתם על מודעה.')">🏠 הוספה לציד דירות</a></div>
+        <ol class="steps">
+          <li>פותחים מודעה ביד2, במדלן או בכל אתר אחר.</li>
+          <li>לוחצים על ״הוספה לציד דירות״ בסרגל הסימניות.</li>
+          <li>הדשבורד נפתח עם הפרטים והתמונות שנמצאו. בודקים ושומרים.</li>
+        </ol>
+        <p class="meta" style="margin:0">בטלפון: בוחרים ״שיתוף״ במודעה (באפליקציה של יד2 או בדפדפן) ואז ״ציד דירות״.</p>
+      </div>
+      <div class="panel">
+        <h3>החיפוש המשותף</h3>
+        <div class="row"><span style="flex:1">קוד: <b dir="ltr" style="letter-spacing:2px">${esc(prettyCode(S.code))}</b></span>
+          <button class="btn small" id="s-copy">העתקת הזמנה</button></div>
+        <div class="row">${S.members.map((m) => `<span class="row" style="flex:none">${avatar(m)} ${esc(m)}</span>`).join("")}</div>
+        <label class="f" style="margin:0"><span>השם שלך</span><input class="input" id="s-name" value="${esc(S.name)}"></label>
+        <div class="row"><button class="btn small" id="s-savename">שמירת השם</button><span class="spacer"></span><button class="btn small danger" id="s-out">יציאה מהחיפוש במחשב הזה</button></div>
+      </div>
+    </div>
+  </aside>`;
+  $("#s-close").onclick = closeOverlay;
+  ov.querySelector(".scrim").onclick = closeOverlay;
+  document.addEventListener("keydown", escClose);
+  $("#s-copy").onclick = async () => {
+    const text = `בואו לחפש איתי דירה באפליקציית ציד דירות 🏠\nקוד: ${prettyCode(S.code)}\n\n1. התקנת האפליקציה: https://github.com/watchdogskodibuild/house-hunt/releases/latest/download/HouseHunt.apk\n2. במחשב: ${here}`;
+    await navigator.clipboard.writeText(text); toast("ההזמנה הועתקה");
+  };
+  $("#s-savename").onclick = async () => {
+    const n = $("#s-name").value.trim(); if (!n) return;
+    S.name = n; localStorage.setItem("hh.name", n);
+    try { await store.join(S.code, n); } catch (e) { /* ignore */ }
+    toast("השם נשמר");
+  };
+  $("#s-out").onclick = () => { localStorage.removeItem("hh.code"); location.reload(); };
+}
+
+// ================= Wire up =================
+$("#q").oninput = (e) => { S.q = e.target.value; render(); };
+$("#sort").value = S.sort;
+$("#sort").onchange = (e) => { S.sort = e.target.value; S.tableSort = null; localStorage.setItem("hh.sort", S.sort); render(); };
+const setView = (v) => { S.view = v; localStorage.setItem("hh.view", v); $("#v-grid").setAttribute("aria-pressed", v === "grid"); $("#v-table").setAttribute("aria-pressed", v === "table"); render(); };
+$("#v-grid").onclick = () => setView("grid");
+$("#v-table").onclick = () => setView("table");
+setView(S.view);
+$("#b-add").onclick = () => openDrawer(null);
+$("#b-settings").onclick = openSettings;
+
+if (demo) { S.name = "דנה"; enter("DEMODEMODEMO"); }
+else if (S.code && S.name) { store.signIn().then(() => enter(S.code)).catch((e) => { console.error(e); showJoin(); $("#j-err").textContent = friendly(e); }); }
+else showJoin();
+</script>
+</body>
+</html>
