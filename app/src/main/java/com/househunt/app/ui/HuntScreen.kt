@@ -81,7 +81,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
 
     fun saveName(): Boolean {
         if (name.isBlank()) {
-            error = "Add your name first, so your partner sees who added what."
+            error = "קודם כתבו את השם שלכם, כדי שיהיה ברור מי הוסיף מה."
             return false
         }
         if (name.trim() != vm.userName) vm.updateUserName(name)
@@ -92,8 +92,8 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Hunt together") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
+                title = { Text("מחפשים ביחד") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "חזרה") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -109,36 +109,36 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "Share one list with your partner. Houses, photos, ratings and notes update on both phones as you go.",
+                "רשימה אחת משותפת עם בן או בת הזוג. דירות, תמונות, דירוגים והערות מתעדכנים בשני הטלפונים.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             // ---- Your name ----
             Card {
-                Text("Your name", style = MaterialTheme.typography.titleMedium)
+                Text("השם שלך", style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(name.ifBlank { "?" }, size = 44.dp)
                     Spacer(Modifier.width(12.dp))
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it; error = null },
-                        placeholder = { Text("e.g. Dana") },
+                        placeholder = { Text("למשל דנה") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.weight(1f),
                     )
                 }
                 if (name.isNotBlank() && name.trim() != vm.userName) {
-                    TextButton(onClick = { saveName() }) { Text("Save name") }
+                    TextButton(onClick = { saveName() }) { Text("שמירת השם") }
                 }
             }
 
             when {
                 state.status == SyncStatus.NOT_CONFIGURED -> Card {
-                    Text("Sharing is almost ready", style = MaterialTheme.typography.titleMedium)
+                    Text("השיתוף כמעט מוכן", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "This version of the app doesn't have its sharing service connected yet. The next update turns it on. Your houses are safe on this phone in the meantime.",
+                        "בגרסה הזאת שירות השיתוף עוד לא מחובר. העדכון הבא יפעיל אותו. בינתיים הדירות שמורות בטלפון.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -146,9 +146,9 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                 state.code == null -> {
                     // ---- Start ----
                     Card {
-                        Text("Start a shared hunt", style = MaterialTheme.typography.titleMedium)
+                        Text("פתיחת חיפוש משותף", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Your current houses move into the shared hunt. You'll get a code to send to your partner.",
+                            "הדירות שכבר שמורות יעברו לחיפוש המשותף, ותקבלו קוד לשלוח לבן או בת הזוג.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Button(
@@ -164,14 +164,14 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                             enabled = !busy,
                             colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
                             modifier = Modifier.fillMaxWidth().height(48.dp),
-                        ) { Text("Start a shared hunt") }
+                        ) { Text("פתיחת חיפוש משותף") }
                     }
 
                     // ---- Join ----
                     Card {
-                        Text("Join your partner's hunt", style = MaterialTheme.typography.titleMedium)
+                        Text("הצטרפות לחיפוש של בן או בת הזוג", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Enter the code they sent you. Houses already on this phone are added to the shared hunt.",
+                            "הקלידו את הקוד שקיבלתם. דירות שכבר שמורות בטלפון יתווספו לחיפוש המשותף.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         OutlinedTextField(
@@ -195,7 +195,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                             },
                             enabled = !busy && HuntSync.normalizeCode(joinCode) != null,
                             modifier = Modifier.fillMaxWidth().height(48.dp),
-                        ) { Text("Join hunt") }
+                        ) { Text("הצטרפות") }
                     }
                 }
 
@@ -206,7 +206,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.width(10.dp))
-                    Text("Connecting…")
+                    Text("מתחבר…")
                 }
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -216,14 +216,14 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
     if (confirmLeave) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
-            title = { Text("Leave the shared hunt?") },
-            text = { Text("This phone stops syncing. The houses already here stay, and your partner keeps the shared list.") },
+            title = { Text("לצאת מהחיפוש המשותף?") },
+            text = { Text("הטלפון יפסיק לסנכרן. הדירות שכבר כאן יישארו, והרשימה המשותפת תישאר אצל בן או בת הזוג.") },
             confirmButton = {
                 TextButton(onClick = { confirmLeave = false; vm.sync.leaveHunt() }) {
-                    Text("Leave hunt", color = MaterialTheme.colorScheme.error)
+                    Text("יציאה", color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("Stay") } },
+            dismissButton = { TextButton(onClick = { confirmLeave = false }) { Text("להישאר") } },
         )
     }
 }
@@ -240,27 +240,27 @@ private fun InHunt(state: SyncState, me: String, context: Context, onLeave: () -
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
         if (state.pendingPhotos > 0) {
             Text(
-                "Waiting for ${state.pendingPhotos} photo(s) from the other phone.",
+                "מחכים ל־${state.pendingPhotos} תמונות מהטלפון השני.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Text("In this hunt", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("משתתפים", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         state.members.forEach { m ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Avatar(m, size = 36.dp)
                 Spacer(Modifier.width(12.dp))
-                Text(if (m == me) "$m (you)" else m, style = MaterialTheme.typography.bodyLarge)
+                Text(if (m == me) "$m (את/ה)" else m, style = MaterialTheme.typography.bodyLarge)
             }
         }
         if (state.members.size < 2) {
-            Text("Your partner hasn't joined yet. Send them the code below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("בן או בת הזוג עוד לא הצטרפו. שלחו להם את הקוד שלמטה.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
     Card {
-        Text("Invite code", style = MaterialTheme.typography.titleMedium)
+        Text("קוד הזמנה", style = MaterialTheme.typography.titleMedium)
         Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
             Text(
                 code,
@@ -274,49 +274,49 @@ private fun InHunt(state: SyncState, me: String, context: Context, onLeave: () -
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
-                onClick = { context.shareText("Join our house hunt", inviteText(code)) },
+                onClick = { context.shareText("הצטרפות לציד הדירות שלנו", inviteText(code)) },
                 colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
                 modifier = Modifier.weight(1f).height(48.dp),
             ) {
                 Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("  Send invite")
+                Text("  שליחת הזמנה")
             }
             OutlinedButton(onClick = { copy(context, code) }, modifier = Modifier.height(48.dp)) {
                 Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("  Copy")
+                Text("  העתקה")
             }
         }
         Text(
-            "Anyone with this code can see and edit the hunt, so only send it to people you trust.",
+            "כל מי שיש לו את הקוד יכול לראות ולערוך את החיפוש, אז שלחו אותו רק למי שאתם סומכים עליו.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 
-    TextButton(onClick = onLeave) { Text("Leave shared hunt", color = MaterialTheme.colorScheme.error) }
+    TextButton(onClick = onLeave) { Text("יציאה מהחיפוש המשותף", color = MaterialTheme.colorScheme.error) }
 }
 
 fun inviteText(code: String) = buildString {
-    appendLine("Join our house hunt in House Hunt 🏠")
-    appendLine("Code: $code")
+    appendLine("בואו לחפש איתי דירה באפליקציית ציד דירות 🏠")
+    appendLine("קוד: $code")
     appendLine()
-    appendLine("1. Install the app: $APK_LINK")
-    appendLine("2. Open it, tap the people icon, then Join your partner's hunt.")
-    append("Or share this message to House Hunt and it fills in the code for you.")
+    appendLine("1. התקנת האפליקציה: $APK_LINK")
+    appendLine("2. פותחים, לוחצים על סמל האנשים, ובוחרים הצטרפות לחיפוש.")
+    append("או שתפו את ההודעה הזאת לאפליקציה והקוד יתמלא לבד.")
 }
 
 private fun copy(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("House Hunt code", text))
-    Toast.makeText(context, "Code copied", Toast.LENGTH_SHORT).show()
+    cm.setPrimaryClip(ClipData.newPlainText("קוד ציד דירות", text))
+    Toast.makeText(context, "הקוד הועתק", Toast.LENGTH_SHORT).show()
 }
 
 private fun statusText(s: SyncState) = when (s.status) {
-    SyncStatus.SYNCED -> "Synced"
-    SyncStatus.CONNECTING -> "Connecting…"
-    SyncStatus.OFFLINE -> "Offline. Changes will sync when you're back online"
-    SyncStatus.ERROR -> "Sync problem"
-    else -> "Not syncing"
+    SyncStatus.SYNCED -> "מסונכרן"
+    SyncStatus.CONNECTING -> "מתחבר…"
+    SyncStatus.OFFLINE -> "אין חיבור. השינויים יסונכרנו כשהאינטרנט יחזור"
+    SyncStatus.ERROR -> "בעיה בסנכרון"
+    else -> "לא מסנכרן"
 }
 
 @Composable
@@ -330,12 +330,12 @@ private fun statusDot(s: SyncStatus): Color = when (s) {
 private fun friendly(t: Throwable): String {
     val msg = t.message.orEmpty()
     return when {
-        msg.contains("PERMISSION_DENIED", true) -> "The sharing service refused access. Check the Firestore rules were published."
-        msg.contains("UNAVAILABLE", true) || msg.contains("network", true) -> "No internet connection. Connect and try again."
+        msg.contains("PERMISSION_DENIED", true) -> "שירות השיתוף סירב לגישה. בדקו שכללי Firestore פורסמו."
+        msg.contains("UNAVAILABLE", true) || msg.contains("network", true) -> "אין חיבור לאינטרנט. התחברו ונסו שוב."
         msg.contains("CONFIGURATION_NOT_FOUND", true) || msg.contains("ADMIN_ONLY_OPERATION", true) ->
-            "Anonymous sign-in is turned off in Firebase. Turn it on under Authentication → Sign-in method."
+            "הכניסה האנונימית כבויה ב־Firebase. הפעילו אותה ב־Authentication → Sign-in method."
         msg.isNotBlank() -> msg
-        else -> "Something went wrong. Try again."
+        else -> "משהו השתבש. נסו שוב."
     }
 }
 

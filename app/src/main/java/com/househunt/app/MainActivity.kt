@@ -56,7 +56,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != Intent.ACTION_SEND) return
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return
         // An invite from a partner ("Code: ABCD-EFGH-JKMN") opens the join screen instead.
-        val code = Regex("""Code:\s*([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4})""").find(text)?.groupValues?.get(1)
+        val code = Regex("""(?:Code|קוד):\s*([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4})""").find(text)?.groupValues?.get(1)
         if (code != null) {
             sharedCode = code
         } else {

@@ -98,8 +98,8 @@ fun HouseDetailScreen(
     if (house == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("This house was deleted.", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onBack) { Text("Back to the list") }
+                Text("הדירה הזאת נמחקה.", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onBack) { Text("חזרה לרשימה") }
             }
         }
         return
@@ -134,21 +134,21 @@ fun HouseDetailScreen(
                                 Spacer(Modifier.width(4.dp))
                                 Text(house.fullAddress, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Map", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                                Text("מפה", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
 
                     // Facts
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FactTile(Icons.Filled.Bed, house.rooms, "Rooms", Modifier.weight(1f))
-                        FactTile(Icons.Filled.SquareFoot, house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" }.orEmpty(), "Size", Modifier.weight(1f))
-                        FactTile(Icons.Filled.Stairs, house.floor, "Floor", Modifier.weight(1f))
+                        FactTile(Icons.Filled.Bed, house.rooms, "חדרים", Modifier.weight(1f))
+                        FactTile(Icons.Filled.SquareFoot, house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(), "גודל", Modifier.weight(1f))
+                        FactTile(Icons.Filled.Stairs, house.floor, "קומה", Modifier.weight(1f))
                     }
                     val size = house.sizeSqm.toDoubleOrNull()
                     if (house.price != null && size != null && size > 0) {
                         Text(
-                            "${formatPrice((house.price / size).toLong())} per m²",
+                            "${formatPrice((house.price / size).toLong())} למ״ר",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.offset(y = (-8).dp),
@@ -156,7 +156,7 @@ fun HouseDetailScreen(
                     }
 
                     // Status + rating, editable in place
-                    Section("Where we are") {
+                    Section("איפה אנחנו עומדים") {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                             items(HouseStatus.entries) { s ->
                                 val selected = s == house.status
@@ -173,14 +173,14 @@ fun HouseDetailScreen(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Our rating", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text("הדירוג שלנו", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             RatingStars(house.rating, size = 30.dp, onChange = { vm.save(house.copy(rating = it)) })
                         }
                     }
 
                     // Contact
                     if (house.ownerName.isNotBlank() || house.ownerPhone.isNotBlank()) {
-                        Section("Contact") {
+                        Section("איש קשר") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Avatar(house.ownerName.ifBlank { "?" }, size = 44.dp)
                                 Spacer(Modifier.width(12.dp))
@@ -193,9 +193,9 @@ fun HouseDetailScreen(
                             }
                             if (house.ownerPhone.isNotBlank()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    ContactButton("Call", Icons.Filled.Call, Palette.Ink, Modifier.weight(1f)) { context.dial(house.ownerPhone) }
-                                    ContactButton("WhatsApp", Icons.Filled.Chat, Color(0xFF1C8C4E), Modifier.weight(1f)) { context.whatsapp(house.ownerPhone) }
-                                    ContactButton("SMS", Icons.AutoMirrored.Filled.Message, Color(0xFF3D5A73), Modifier.weight(1f)) { context.sms(house.ownerPhone) }
+                                    ContactButton("חיוג", Icons.Filled.Call, Palette.Ink, Modifier.weight(1f)) { context.dial(house.ownerPhone) }
+                                    ContactButton("וואטסאפ", Icons.Filled.Chat, Color(0xFF1C8C4E), Modifier.weight(1f)) { context.whatsapp(house.ownerPhone) }
+                                    ContactButton("הודעה", Icons.AutoMirrored.Filled.Message, Color(0xFF3D5A73), Modifier.weight(1f)) { context.sms(house.ownerPhone) }
                                 }
                             }
                         }
@@ -203,7 +203,7 @@ fun HouseDetailScreen(
 
                     // Links
                     if (house.links.isNotEmpty()) {
-                        Section("Listing links") {
+                        Section("קישורים למודעה") {
                             house.links.forEach { link ->
                                 Row(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { context.openLink(link) }.padding(vertical = 6.dp),
@@ -217,14 +217,14 @@ fun HouseDetailScreen(
                                         modifier = Modifier.weight(1f),
                                     )
                                     Spacer(Modifier.width(8.dp))
-                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "פתיחה", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
 
                     if (house.notes.isNotBlank()) {
-                        Section("Notes") { Text(house.notes, style = MaterialTheme.typography.bodyLarge) }
+                        Section("הערות") { Text(house.notes, style = MaterialTheme.typography.bodyLarge) }
                     }
 
                     Text(
@@ -241,45 +241,45 @@ fun HouseDetailScreen(
             Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+            RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "חזרה", onBack)
             Spacer(Modifier.weight(1f))
             RoundButton(
                 if (house.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                if (house.favorite) "Remove from favorites" else "Add to favorites",
+                if (house.favorite) "הסרה מהמועדפים" else "הוספה למועדפים",
                 tint = if (house.favorite) Palette.Heart else Palette.Text,
             ) { vm.toggleFavorite(house) }
             Spacer(Modifier.width(8.dp))
             Box {
-                RoundButton(Icons.Filled.Share, "Share") { shareMenu = true }
+                RoundButton(Icons.Filled.Share, "שיתוף") { shareMenu = true }
                 DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Share with photos") },
+                        text = { Text("שיתוף עם תמונות") },
                         leadingIcon = { Icon(Icons.Filled.PhotoLibrary, contentDescription = null) },
                         enabled = house.photos.isNotEmpty(),
                         onClick = { shareMenu = false; context.shareHouse(house, vm, withPhotos = true) },
                     )
                     DropdownMenuItem(
-                        text = { Text("Share details only") },
+                        text = { Text("שיתוף פרטים בלבד") },
                         leadingIcon = { Icon(Icons.Filled.TextSnippet, contentDescription = null) },
                         onClick = { shareMenu = false; context.shareHouse(house, vm, withPhotos = false) },
                     )
                 }
             }
             Spacer(Modifier.width(8.dp))
-            RoundButton(Icons.Filled.Edit, "Edit", onClick = onEdit)
+            RoundButton(Icons.Filled.Edit, "עריכה", onClick = onEdit)
             Spacer(Modifier.width(8.dp))
             Box {
-                RoundButton(Icons.Filled.MoreVert, "More") { moreMenu = true }
+                RoundButton(Icons.Filled.MoreVert, "עוד") { moreMenu = true }
                 DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                     if (house.fullAddress.isNotBlank()) {
                         DropdownMenuItem(
-                            text = { Text("Open in maps") },
+                            text = { Text("פתיחה במפות") },
                             leadingIcon = { Icon(Icons.Filled.Map, contentDescription = null) },
                             onClick = { moreMenu = false; context.openMap(house.fullAddress) },
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("Delete house", color = MaterialTheme.colorScheme.error) },
+                        text = { Text("מחיקת הדירה", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                         onClick = { moreMenu = false; confirmDelete = true },
                     )
@@ -291,11 +291,11 @@ fun HouseDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete this house?") },
+            title = { Text("למחוק את הדירה?") },
             text = {
                 Text(
-                    "“${house.displayName}” and its ${house.photos.size} photo(s) will be removed" +
-                        (if (vm.syncState.value.code != null) " for everyone in the hunt" else "") + ". This can't be undone.",
+                    "״${house.displayName}״ ו־${house.photos.size} התמונות שלה יימחקו" +
+                        (if (vm.syncState.value.code != null) " אצל כל המשתתפים בחיפוש" else "") + ". אי אפשר לבטל את זה.",
                 )
             },
             confirmButton = {
@@ -303,9 +303,9 @@ fun HouseDetailScreen(
                     confirmDelete = false
                     onBack()
                     vm.delete(house.id)
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text("מחיקה", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("להשאיר") } },
         )
     }
 
@@ -317,9 +317,9 @@ fun HouseDetailScreen(
 
 private fun historyLine(h: House): String {
     val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
-    val added = "Added ${df.format(Date(h.createdAt))}" + if (h.addedBy.isNotBlank()) " by ${h.addedBy}" else ""
+    val added = "נוספה ${df.format(Date(h.createdAt))}" + if (h.addedBy.isNotBlank()) " על ידי ${h.addedBy}" else ""
     val edited = if (h.updatedAt - h.createdAt > 60_000) {
-        ". Last edited ${df.format(Date(h.updatedAt))}" + if (h.updatedBy.isNotBlank()) " by ${h.updatedBy}" else ""
+        ". נערכה לאחרונה ${df.format(Date(h.updatedAt))}" + if (h.updatedBy.isNotBlank()) " על ידי ${h.updatedBy}" else ""
     } else {
         ""
     }
@@ -383,10 +383,10 @@ private fun PhotoViewer(house: House, vm: HouseViewModel, start: Int, onClose: (
                 )
             }
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) {
-                Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+                Icon(Icons.Filled.Close, contentDescription = "סגירה", tint = Color.White)
             }
             Text(
-                "${pager.currentPage + 1} of ${house.photos.size}",
+                "${pager.currentPage + 1} מתוך ${house.photos.size}",
                 color = Color.White,
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp),
             )

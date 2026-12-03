@@ -5,11 +5,11 @@ import org.json.JSONObject
 import java.util.UUID
 
 enum class HouseStatus(val label: String) {
-    INTERESTED("Interested"),
-    VISIT_PLANNED("Visit planned"),
-    VISITED("Visited"),
-    OFFER_MADE("Offer made"),
-    NOT_FOR_ME("Not for me");
+    INTERESTED("מעניין"),
+    VISIT_PLANNED("נקבע ביקור"),
+    VISITED("ביקרנו"),
+    OFFER_MADE("הגשנו הצעה"),
+    NOT_FOR_ME("לא בשבילנו");
 
     companion object {
         fun parse(value: String?): HouseStatus =
@@ -41,7 +41,7 @@ data class House(
 ) {
     /** Name to show in lists: the title, else the address, else a placeholder. */
     val displayName: String
-        get() = title.ifBlank { address.ifBlank { "Untitled house" } }
+        get() = title.ifBlank { address.ifBlank { "דירה ללא שם" } }
 
     val fullAddress: String
         get() = listOf(address, city).filter { it.isNotBlank() }.joinToString(", ")

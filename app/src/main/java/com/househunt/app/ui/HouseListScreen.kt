@@ -76,11 +76,11 @@ import com.househunt.app.data.HouseStatus
 import com.househunt.app.sync.SyncStatus
 
 private enum class SortOrder(val label: String) {
-    NEWEST("Newest first"),
-    PRICE_LOW("Lowest price"),
-    PRICE_HIGH("Highest price"),
-    RATING("Best rated"),
-    NAME("Name"),
+    NEWEST("החדשות קודם"),
+    PRICE_LOW("המחיר הנמוך"),
+    PRICE_HIGH("המחיר הגבוה"),
+    RATING("הדירוג הגבוה"),
+    NAME("שם"),
 }
 
 private const val FILTER_ALL = "ALL"
@@ -135,7 +135,7 @@ fun HouseListScreen(
                 containerColor = Palette.Ink,
                 contentColor = Color.White,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Add house", fontWeight = FontWeight.SemiBold) },
+                text = { Text("הוספת דירה", fontWeight = FontWeight.SemiBold) },
             )
         },
     ) { inner ->
@@ -149,7 +149,7 @@ fun HouseListScreen(
                 Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("House Hunt", style = MaterialTheme.typography.headlineLarge)
+                            Text("ציד דירות", style = MaterialTheme.typography.headlineLarge)
                             Text(
                                 huntLine(houses.size, sync.status, sync.members, vm.userName),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -158,19 +158,19 @@ fun HouseListScreen(
                         }
                         HuntButton(sync.status, sync.members, onHunt)
                         Box {
-                            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "עוד") }
                             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
                                 DropdownMenuItem(
-                                    text = { Text("Share this list") },
+                                    text = { Text("שיתוף הרשימה") },
                                     leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
                                     enabled = shown.isNotEmpty(),
                                     onClick = {
                                         moreMenu = false
-                                        context.shareText("Our house hunt", listSummary(shown))
+                                        context.shareText("ציד הדירות שלנו", listSummary(shown))
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Hunt together") },
+                                    text = { Text("מחפשים ביחד") },
                                     leadingIcon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
                                     onClick = { moreMenu = false; onHunt() },
                                 )
@@ -194,7 +194,7 @@ fun HouseListScreen(
                             modifier = Modifier.size(48.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort: ${sort.label}")
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "מיון: ${sort.label}")
                             }
                         }
                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -215,9 +215,9 @@ fun HouseListScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item { Chip("All", houses.size, filter == FILTER_ALL) { filter = FILTER_ALL } }
+                    item { Chip("הכול", houses.size, filter == FILTER_ALL) { filter = FILTER_ALL } }
                     item {
-                        Chip("Favorites", houses.count { it.favorite }, filter == FILTER_FAV, icon = true) { filter = FILTER_FAV }
+                        Chip("מועדפים", houses.count { it.favorite }, filter == FILTER_FAV, icon = true) { filter = FILTER_FAV }
                     }
                     items(HouseStatus.entries.filter { s -> houses.any { it.status == s } || filter == s.name }) { s ->
                         Chip(s.label, houses.count { it.status == s }, filter == s.name) { filter = s.name }
@@ -244,16 +244,16 @@ fun HouseListScreen(
 
 private fun huntLine(count: Int, status: SyncStatus, members: List<String>, me: String): String {
     val houses = when (count) {
-        0 -> "No houses yet"
-        1 -> "1 house"
-        else -> "$count houses"
+        0 -> "עדיין אין דירות"
+        1 -> "דירה אחת"
+        else -> "$count דירות"
     }
     val others = members.filter { it != me }
     val inHunt = status == SyncStatus.SYNCED || status == SyncStatus.OFFLINE || status == SyncStatus.CONNECTING
     return when {
         !inHunt -> houses
-        others.isEmpty() -> "$houses, shared hunt"
-        else -> "$houses, shared with ${others.joinToString(" and ")}"
+        others.isEmpty() -> "$houses, חיפוש משותף"
+        else -> "$houses, משותף עם ${others.joinToString(" ו")}"
     }
 }
 
@@ -282,7 +282,7 @@ private fun HuntButton(status: SyncStatus, members: List<String>, onClick: () ->
             }
         }
     } else {
-        IconButton(onClick = onClick) { Icon(Icons.Filled.Groups, contentDescription = "Hunt together") }
+        IconButton(onClick = onClick) { Icon(Icons.Filled.Groups, contentDescription = "מחפשים ביחד") }
     }
 }
 
@@ -300,7 +300,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
             Box(Modifier.weight(1f)) {
                 if (value.isEmpty()) {
                     Text(
-                        "Search address, owner, notes",
+                        "חיפוש כתובת, בעלים, הערות",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
@@ -317,7 +317,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
             }
             if (value.isNotEmpty()) {
                 IconButton(onClick = { onChange("") }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.Clear, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Filled.Clear, contentDescription = "ניקוי החיפוש", modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -366,18 +366,18 @@ private fun EmptyState(hasAny: Boolean, loaded: Boolean, onAdd: () -> Unit) {
             Icon(Icons.Filled.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text(if (hasAny) "Nothing matches" else "Start your shortlist", style = MaterialTheme.typography.headlineSmall)
+        Text(if (hasAny) "לא נמצאו דירות" else "מתחילים את הרשימה", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
-            if (hasAny) "Try another search or filter."
-            else "Add a house you're interested in, or share a listing from Yad2 or Madlan straight into House Hunt.",
+            if (hasAny) "נסו חיפוש או סינון אחר."
+            else "הוסיפו דירה שמעניינת אתכם, או שתפו מודעה מיד2 או ממדלן ישירות לציד דירות.",
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!hasAny) {
             Spacer(Modifier.height(20.dp))
             Surface(onClick = onAdd, shape = RoundedCornerShape(50), color = Palette.Ink, contentColor = Color.White) {
-                Text("Add the first house", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontWeight = FontWeight.SemiBold)
+                Text("הוספת הדירה הראשונה", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -422,7 +422,7 @@ private fun HouseCard(
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             if (house.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                            contentDescription = if (house.favorite) "Remove from favorites" else "Add to favorites",
+                            contentDescription = if (house.favorite) "הסרה מהמועדפים" else "הוספה למועדפים",
                             tint = if (house.favorite) Palette.Heart else Palette.Muted,
                         )
                     }
@@ -430,7 +430,7 @@ private fun HouseCard(
                 KeyTag(house.price, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp))
                 if (house.photos.size > 1) {
                     Text(
-                        "${house.photos.size} photos",
+                        "${house.photos.size} תמונות",
                         color = Color.White,
                         style = MaterialTheme.typography.labelMedium,
                         modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
@@ -473,9 +473,9 @@ private fun HouseCard(
                 if (house.rooms.isNotBlank() || house.sizeSqm.isNotBlank() || house.floor.isNotBlank()) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                        if (house.rooms.isNotBlank()) Fact(Icons.Filled.Bed, "${house.rooms} rooms")
-                        if (house.sizeSqm.isNotBlank()) Fact(Icons.Filled.SquareFoot, "${house.sizeSqm} m²")
-                        if (house.floor.isNotBlank()) Fact(Icons.Filled.Stairs, "Floor ${house.floor}")
+                        if (house.rooms.isNotBlank()) Fact(Icons.Filled.Bed, "${house.rooms} חד׳")
+                        if (house.sizeSqm.isNotBlank()) Fact(Icons.Filled.SquareFoot, "${house.sizeSqm} מ״ר")
+                        if (house.floor.isNotBlank()) Fact(Icons.Filled.Stairs, "קומה ${house.floor}")
                     }
                 }
             }

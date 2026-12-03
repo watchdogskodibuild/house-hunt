@@ -2,6 +2,7 @@ package com.househunt.app.sync
 
 import android.content.Context
 import android.util.Log
+import android.webkit.WebSettings
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -52,12 +53,12 @@ data class SyncState(
  * Conflicts are settled by "latest edit wins".
  */
 class HuntSync(
-    context: Context,
+    private val appContext: Context,
     private val repo: HouseRepository,
     private val scope: CoroutineScope,
 ) {
-    private val prefs = context.getSharedPreferences("hunt", Context.MODE_PRIVATE)
-    private val app: FirebaseApp? = initFirebase(context)
+    private val prefs = appContext.getSharedPreferences("hunt", Context.MODE_PRIVATE)
+    private val app: FirebaseApp? = initFirebase(appContext)
     private val db: FirebaseFirestore? = app?.let { FirebaseFirestore.getInstance(it) }
     private val auth: FirebaseAuth? = app?.let { FirebaseAuth.getInstance(it) }
 
@@ -103,7 +104,7 @@ class HuntSync(
     }
 
     suspend fun createHunt(): Result<String> = runCatching {
-        val db = db ?: error("Sync isn't set up in this build yet.")
+        val db = db ?: error("הסנכרון עוד לא מוגדר בגרסה הזאת.")
         val uid = signIn()
         val code = newCode()
         db.collection("hunts").document(code).set(
@@ -115,11 +116,11 @@ class HuntSync(
     }
 
     suspend fun joinHunt(input: String): Result<String> = runCatching {
-        val db = db ?: error("Sync isn't set up in this build yet.")
-        val code = normalizeCode(input) ?: error("That code doesn't look right. It has 12 letters and numbers.")
+        val db = db ?: error("הסנכרון עוד לא מוגדר בגרסה הזאת.")
+        val code = normalizeCode(input) ?: error("הקוד לא נראה תקין. יש בו 12 אותיות ומספרים.")
         val uid = signIn()
         val doc = db.collection("hunts").document(code).get().await()
-        if (!doc.exists()) error("No hunt found with that code. Check it and try again.")
+        if (!doc.exists()) error("לא נמצא חיפוש עם הקוד הזה. בדקו אותו ונסו שוב.")
         db.collection("hunts").document(code).update("members.$uid", userName).await()
         prefs.edit().putString("code", code).putStringSet("uploaded", emptySet()).apply()
         connect(code)
@@ -148,9 +149,9 @@ class HuntSync(
     }
 
     private suspend fun signIn(): String {
-        val auth = auth ?: error("Sync isn't set up in this build yet.")
+        val auth = auth ?: error("הסנכרון עוד לא מוגדר בגרסה הזאת.")
         auth.currentUser?.let { return it.uid }
-        return auth.signInAnonymously().await().user?.uid ?: error("Couldn't sign in")
+        return auth.signInAnonymously().await().user?.uid ?: error("ההתחברות נכשלה")
     }
 
     private suspend fun connect(code: String) {
@@ -164,7 +165,7 @@ class HuntSync(
             }
         } catch (e: Exception) {
             Log.w(TAG, "sign-in failed", e)
-            _state.value = _state.value.copy(status = SyncStatus.OFFLINE, message = "Waiting for internet…")
+            _state.value = _state.value.copy(status = SyncStatus.OFFLINE, message = "מחכים לחיבור לאינטרנט…")
             // Try again shortly; Firestore itself works offline, but we need an account first.
             scope.launch {
                 delay(15_000)
@@ -225,6 +226,9 @@ class HuntSync(
                 local == null || remote.updatedAt > local.updatedAt -> repo.applyRemote(remote)
                 local.updatedAt > remote.updatedAt -> scope.launch { pushHouse(code, local, emptyList()) }
             }
+            // Houses added from the PC dashboard carry photo links; one phone downloads them.
+            val pending = (doc.get("photoUrls") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+            if (pending.isNotEmpty()) scope.launch { claimPhotoUrls(code, doc.id, doc.getString("pageUrl")) }
         }
         if (first) {
             // Houses that only exist on this phone (added before joining, or while offline) go up now.
@@ -267,6 +271,27 @@ class HuntSync(
         }
     }
 
+    private suspend fun claimPhotoUrls(code: String, houseId: String, pageUrl: String?) {
+        val db = db ?: return
+        val ref = db.collection("hunts").document(code).collection("houses").document(houseId)
+        val urls: List<String> = try {
+            db.runTransaction { tx ->
+                val snap = tx.get(ref)
+                val list = (snap.get("photoUrls") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
+                if (list.isNotEmpty()) tx.update(ref, "photoUrls", emptyList<String>())
+                list
+            }.await()
+        } catch (e: Exception) {
+            Log.w(TAG, "claim failed", e)
+            emptyList()
+        }
+        if (urls.isEmpty()) return
+        val ua = runCatching { WebSettings.getDefaultUserAgent(appContext) }.getOrDefault("Mozilla/5.0 (Linux; Android) Mobile")
+        val names = urls.mapNotNull { repo.importPhotoFromUrl(it, ua, pageUrl, null) }
+        val house = repo.find(houseId) ?: return
+        if (names.isNotEmpty()) repo.upsert(house.copy(photos = house.photos + names))
+    }
+
     // ---------- Outgoing ----------
 
     private suspend fun pushLocal(change: LocalChange) {
@@ -291,7 +316,8 @@ class HuntSync(
                     .await()
                 markUploaded(name)
             }
-            hunt.collection("houses").document(house.id).set(house.toMap()).await()
+            // Merge so fields written by the PC dashboard (like photo links) aren't wiped.
+            hunt.collection("houses").document(house.id).set(house.toMap(), SetOptions.merge()).await()
             removedPhotos.forEach { hunt.collection("photos").document(it).delete() }
         } catch (e: Exception) {
             Log.w(TAG, "push failed", e)

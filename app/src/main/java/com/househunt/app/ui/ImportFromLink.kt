@@ -38,6 +38,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -113,18 +115,18 @@ fun ImportUrlPrompt(initial: String, onGo: (String) -> Unit, onDismiss: () -> Un
     val url = normalizeUrl(text)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fill in from a listing link") },
+        title = { Text("מילוי מקישור למודעה") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Paste the link to the listing (Yad2, Madlan, Facebook, an agent's site…). " +
-                        "The page opens inside the app and House Hunt collects the price, rooms, size, floor, address, contact and photos it can find.",
+                    "הדביקו את הקישור למודעה (יד2, מדלן, פייסבוק, אתר של מתווך…). " +
+                        "העמוד נפתח בתוך האפליקציה, והיא אוספת את המחיר, החדרים, הגודל, הקומה, הכתובת, איש הקשר והתמונות שאפשר למצוא.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Link") },
+                    label = { Text("קישור") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     modifier = Modifier.fillMaxWidth(),
@@ -132,9 +134,9 @@ fun ImportUrlPrompt(initial: String, onGo: (String) -> Unit, onDismiss: () -> Un
             }
         },
         confirmButton = {
-            TextButton(onClick = { url?.let(onGo) }, enabled = url != null) { Text("Open page") }
+            TextButton(onClick = { url?.let(onGo) }, enabled = url != null) { Text("פתיחת העמוד") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("ביטול") } },
     )
 }
 
@@ -150,6 +152,33 @@ fun ListingImportDialog(url: String, onResult: (ListingData) -> Unit, onDismiss:
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var pageTitle by remember { mutableStateOf(url) }
+    var autoTried by remember { mutableStateOf(false) }
+
+    fun extract(silent: Boolean) {
+        val wv = webView ?: return
+        busy = true
+        wv.evaluateJavascript(script) { raw ->
+            busy = false
+            val data = ListingData.fromJsResult(raw)
+            when {
+                data != null && !data.isEmpty && (data.price != null || data.rooms.isNotBlank() || data.images.size >= 2 || data.address.isNotBlank()) ->
+                    onResult(data)
+                silent -> Unit
+                data == null -> message = "לא הצלחנו לקרוא את העמוד. חכו שייטען עד הסוף ונסו שוב."
+                data.isEmpty -> message = "עדיין לא נמצאו פרטי מודעה בעמוד. פתחו את המודעה עצמה ונסו שוב."
+                else -> onResult(data)
+            }
+        }
+    }
+
+    // Read the page by itself once it has finished loading (sites fill in details a moment later).
+    LaunchedEffect(progress) {
+        if (progress >= 100 && !autoTried) {
+            delay(2500)
+            autoTried = true
+            extract(silent = true)
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -161,7 +190,7 @@ fun ListingImportDialog(url: String, onResult: (ListingData) -> Unit, onDismiss:
                     windowInsets = WindowInsets(0, 0, 0, 0),
                     title = {
                         Column {
-                            Text("Import from listing", style = MaterialTheme.typography.titleMedium)
+                            Text("ייבוא ממודעה", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 pageTitle,
                                 style = MaterialTheme.typography.bodySmall,
@@ -172,7 +201,7 @@ fun ListingImportDialog(url: String, onResult: (ListingData) -> Unit, onDismiss:
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "Close") }
+                        IconButton(onClick = onDismiss) { Icon(Icons.Filled.Close, contentDescription = "סגירה") }
                     },
                 )
                 if (progress < 100) {
@@ -219,27 +248,13 @@ fun ListingImportDialog(url: String, onResult: (ListingData) -> Unit, onDismiss:
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        message ?: "When the listing has loaded, tap the button. If the site asks you to prove you're not a robot, do that first. " +
-                            "If the phone number is hidden behind a \"show number\" button, tap it first.",
+                        message ?: "הפרטים נקראים אוטומטית כשהמודעה נטענת. אם זה לא קורה, לחצו על הכפתור. " +
+                            "אם האתר מבקש לאשר שאתם לא רובוט, או שהטלפון מוסתר מאחורי \"הצגת מספר\", לחצו על זה קודם.",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button(
-                        onClick = {
-                            val wv = webView
-                            if (wv != null) {
-                            busy = true
-                            wv.evaluateJavascript(script) { raw ->
-                                busy = false
-                                val data = ListingData.fromJsResult(raw)
-                                when {
-                                    data == null -> message = "Couldn't read this page. Wait for it to finish loading and try again."
-                                    data.isEmpty -> message = "No listing details found on this page yet. Open the listing itself and try again."
-                                    else -> onResult(data)
-                                }
-                            }
-                            }
-                        },
+                        onClick = { extract(silent = false) },
                         enabled = !busy,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -247,7 +262,7 @@ fun ListingImportDialog(url: String, onResult: (ListingData) -> Unit, onDismiss:
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
                             Icon(Icons.Filled.Download, contentDescription = null)
-                            Text("  Get details from this page")
+                            Text("  קריאת הפרטים מהעמוד")
                         }
                     }
                 }
@@ -265,27 +280,28 @@ private fun Spacer4() {
 @Composable
 fun ImportReviewDialog(
     data: ListingData,
-    onApply: (overwrite: Boolean, downloadPhotos: Boolean) -> Unit,
+    quickSave: Boolean,
+    onApply: (overwrite: Boolean, downloadPhotos: Boolean, saveNow: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var overwrite by remember { mutableStateOf(false) }
     var photos by remember { mutableStateOf(true) }
     val rows = listOf(
-        "Name" to data.title,
-        "Price" to (data.price?.let { formatPrice(it) } ?: ""),
-        "Rooms" to data.rooms,
-        "Size" to data.size.takeIf { it.isNotBlank() }?.let { "$it m²" }.orEmpty(),
-        "Floor" to data.floor,
-        "Address" to data.address,
-        "City" to data.city,
-        "Contact" to data.ownerName,
-        "Phone" to data.phone,
-        "Description" to data.description.take(140).let { if (data.description.length > 140) "$it…" else it },
+        "שם" to data.title,
+        "מחיר" to (data.price?.let { formatPrice(it) } ?: ""),
+        "חדרים" to data.rooms,
+        "גודל" to data.size.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(),
+        "קומה" to data.floor,
+        "כתובת" to data.address,
+        "עיר" to data.city,
+        "איש קשר" to data.ownerName,
+        "טלפון" to data.phone,
+        "תיאור" to data.description.take(140).let { if (data.description.length > 140) "$it…" else it },
     ).filter { it.second.isNotBlank() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Found on the page") },
+        title = { Text("מה מצאנו בעמוד") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 rows.forEach { (label, value) ->
@@ -300,24 +316,38 @@ fun ImportReviewDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = photos, onCheckedChange = { photos = it })
-                        Text("Download ${data.images.size} photo(s)")
+                        Text("להוריד ${data.images.size} תמונות")
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth().clickable { overwrite = !overwrite },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(checked = overwrite, onCheckedChange = { overwrite = it })
-                    Text("Replace what I've already typed")
+                if (!quickSave) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { overwrite = !overwrite },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = overwrite, onCheckedChange = { overwrite = it })
+                        Text("להחליף את מה שכבר הקלדתי")
+                    }
                 }
                 Text(
-                    "Check the values after importing. Websites differ, and some details (like a hidden phone number) may be missing.",
+                    "כדאי לבדוק את הפרטים אחרי הייבוא. כל אתר בנוי אחרת, וחלק מהפרטים (כמו מספר טלפון מוסתר) עלולים לחסור.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { onApply(overwrite, photos) }) { Text("Fill in") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = {
+            if (quickSave) {
+                Button(onClick = { onApply(overwrite, photos, true) }) { Text("הוספה לרשימה") }
+            } else {
+                TextButton(onClick = { onApply(overwrite, photos, false) }) { Text("מילוי") }
+            }
+        },
+        dismissButton = {
+            if (quickSave) {
+                TextButton(onClick = { onApply(overwrite, photos, false) }) { Text("מילוי ועריכה") }
+            } else {
+                TextButton(onClick = onDismiss) { Text("ביטול") }
+            }
+        },
     )
 }

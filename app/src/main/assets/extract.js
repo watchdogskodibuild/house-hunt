@@ -183,7 +183,7 @@
     if (sz && typeof sz === 'object' && sz.value != null) sz = sz.value;
     setIf('size', numStr(num(sz)), 'app');
     var fl = deep(o, KEYS.floor);
-    if (fl != null) setIf('floor', txt(fl) === '0' ? 'Ground' : txt(fl), 'app');
+    if (fl != null) setIf('floor', txt(fl) === '0' ? 'קרקע' : txt(fl), 'app');
     if (typeof o.address === 'string') setIf('address', clean(o.address), 'app');
     var street = txt(deep(o, KEYS.street));
     var houseNo = deep(o, KEYS.house);

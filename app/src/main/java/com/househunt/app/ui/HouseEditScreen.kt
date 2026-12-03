@@ -47,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +111,7 @@ fun HouseEditScreen(
     var askUrl by remember { mutableStateOf(false) }
     var browseUrl by rememberSaveable { mutableStateOf(importUrl) }
     var found by remember { mutableStateOf<ListingData?>(null) }
+    var saveWhenPhotosDone by remember { mutableStateOf(false) }
 
     fun build(): House = original.copy(
         title = title.trim(),
@@ -141,7 +143,7 @@ fun HouseEditScreen(
                 importing--
             }
             vm.clearCameraTemp()
-            if (failed > 0) Toast.makeText(context, "$failed photo(s) couldn't be added", Toast.LENGTH_SHORT).show()
+            if (failed > 0) Toast.makeText(context, "לא הצלחנו להוסיף $failed תמונות", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -155,7 +157,7 @@ fun HouseEditScreen(
                 if (name != null) photos.add(name) else failed++
                 importing--
             }
-            if (failed > 0) Toast.makeText(context, "$failed photo(s) couldn't be downloaded", Toast.LENGTH_SHORT).show()
+            if (failed > 0) Toast.makeText(context, "לא הצלחנו להוריד $failed תמונות", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -192,7 +194,7 @@ fun HouseEditScreen(
     fun save() {
         val house = build()
         if (house.title.isBlank() && house.address.isBlank()) {
-            Toast.makeText(context, "Add a name or an address first", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "קודם הוסיפו שם או כתובת", Toast.LENGTH_SHORT).show()
             return
         }
         vm.save(house)
@@ -201,21 +203,43 @@ fun HouseEditScreen(
 
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
+    // "Add to list" from the import: save as soon as the photos have finished downloading.
+    LaunchedEffect(saveWhenPhotosDone, importing) {
+        if (saveWhenPhotosDone && importing == 0) {
+            saveWhenPhotosDone = false
+            save()
+        }
+    }
+
+    if (saveWhenPhotosDone) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("מוסיפים לרשימה…") },
+            text = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    Text("  מורידים את התמונות ($importing נשארו)")
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (id == null) "New house" else "Edit house") },
+                title = { Text(if (id == null) "דירה חדשה" else "עריכת דירה") },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = { if (dirty) confirmDiscard = true else onDone() }) {
-                        Icon(Icons.Filled.Close, contentDescription = "Cancel")
+                        Icon(Icons.Filled.Close, contentDescription = "ביטול")
                     }
                 },
                 actions = {
                     TextButton(onClick = { save() }, enabled = importing == 0) {
                         Icon(Icons.Filled.Check, contentDescription = null)
-                        Text(" Save")
+                        Text(" שמירה")
                     }
                 },
             )
@@ -245,9 +269,9 @@ fun HouseEditScreen(
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Link, contentDescription = null) }
                     Column(Modifier.padding(start = 14.dp)) {
-                        Text("Fill in from a listing link", style = MaterialTheme.typography.titleMedium)
+                        Text("מילוי מקישור למודעה", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Yad2, Madlan, an agent's site. We read the details for you.",
+                            "יד2, מדלן, אתר של מתווך. האפליקציה קוראת את הפרטים בשבילכם.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.8f),
                         )
@@ -256,7 +280,7 @@ fun HouseEditScreen(
             }
 
             // ---- Photos ----
-            SectionLabel("Photos")
+            SectionLabel("תמונות")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
                 items(photos.toList(), key = { it }) { name ->
                     Box(Modifier.size(110.dp)) {
@@ -273,7 +297,7 @@ fun HouseEditScreen(
                                 .size(28.dp)
                                 .background(Color.Black.copy(alpha = 0.6f), CircleShape),
                         ) {
-                            Icon(Icons.Filled.Close, contentDescription = "Remove photo", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Close, contentDescription = "הסרת תמונה", tint = Color.White, modifier = Modifier.size(16.dp))
                         }
                     }
                 }
@@ -291,7 +315,7 @@ fun HouseEditScreen(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null)
-                    Text(" Gallery")
+                    Text(" גלריה")
                 }
                 OutlinedButton(
                     onClick = {
@@ -300,65 +324,65 @@ fun HouseEditScreen(
                         try {
                             takePhoto.launch(uri)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "No camera app found", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "לא נמצאה אפליקציית מצלמה", Toast.LENGTH_SHORT).show()
                         }
                     },
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Filled.CameraAlt, contentDescription = null)
-                    Text(" Camera")
+                    Text(" מצלמה")
                 }
             }
 
             // ---- Basics ----
-            SectionLabel("The basics")
-            Field(title, { title = it }, "Name (e.g. “Sunny 4-room in Ramat Gan”)", caps = KeyboardCapitalization.Sentences)
-            Field(address, { address = it }, "Street address", caps = KeyboardCapitalization.Words)
-            Field(city, { city = it }, "City / neighborhood", caps = KeyboardCapitalization.Words)
+            SectionLabel("הפרטים")
+            Field(title, { title = it }, "שם (למשל ״4 חדרים מוארת ברמת גן״)", caps = KeyboardCapitalization.Sentences)
+            Field(address, { address = it }, "רחוב ומספר", caps = KeyboardCapitalization.Words)
+            Field(city, { city = it }, "עיר / שכונה", caps = KeyboardCapitalization.Words)
             Field(
                 price,
                 { v -> price = v.filter { it.isDigit() } },
-                "Price ($CURRENCY)",
+                "מחיר ($CURRENCY)",
                 keyboard = KeyboardType.Number,
                 supporting = price.toLongOrNull()?.let { formatPrice(it) },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(rooms, { rooms = it }, "Rooms", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                Field(size, { size = it }, "Size m²", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                Field(floor, { floor = it }, "Floor", Modifier.weight(1f))
+                Field(rooms, { rooms = it }, "חדרים", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                Field(size, { size = it }, "גודל במ״ר", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                Field(floor, { floor = it }, "קומה", Modifier.weight(1f))
             }
 
-            SectionLabel("Where we are")
+            SectionLabel("איפה אנחנו עומדים")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(HouseStatus.entries) { s ->
                     FilterChip(selected = status == s, onClick = { status = s }, label = { Text(s.label) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("My rating  ", style = MaterialTheme.typography.bodyLarge)
+                Text("הדירוג שלנו  ", style = MaterialTheme.typography.bodyLarge)
                 RatingStars(rating, size = 32.dp, onChange = { rating = it })
             }
 
             // ---- Owner ----
-            SectionLabel("Owner / contact")
-            Field(ownerName, { ownerName = it }, "Name", caps = KeyboardCapitalization.Words)
-            Field(ownerPhone, { ownerPhone = it }, "Phone", keyboard = KeyboardType.Phone)
+            SectionLabel("בעלים / איש קשר")
+            Field(ownerName, { ownerName = it }, "שם", caps = KeyboardCapitalization.Words)
+            Field(ownerPhone, { ownerPhone = it }, "טלפון", keyboard = KeyboardType.Phone)
 
             // ---- Links & notes ----
-            SectionLabel("Links")
+            SectionLabel("קישורים")
             Field(
                 links,
                 { links = it },
-                "Listing links (one per line)",
+                "קישורים למודעה (אחד בכל שורה)",
                 keyboard = KeyboardType.Uri,
                 singleLine = false,
                 minLines = 2,
             )
-            SectionLabel("Notes")
+            SectionLabel("הערות")
             Field(
                 notes,
                 { notes = it },
-                "Pros, cons, questions to ask, visit dates…",
+                "יתרונות, חסרונות, שאלות לשאול, מועדי ביקור…",
                 caps = KeyboardCapitalization.Sentences,
                 singleLine = false,
                 minLines = 4,
@@ -389,9 +413,11 @@ fun HouseEditScreen(
     found?.let { data ->
         ImportReviewDialog(
             data = data,
-            onApply = { overwrite, withPhotos ->
+            quickSave = id == null && !dirty,
+            onApply = { overwrite, withPhotos, saveNow ->
                 found = null
                 applyImport(data, overwrite, withPhotos)
+                if (saveNow) saveWhenPhotosDone = true
             },
             onDismiss = { found = null },
         )
@@ -400,13 +426,13 @@ fun HouseEditScreen(
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
-            title = { Text("Discard changes?") },
-            text = { Text("You have unsaved changes.") },
+            title = { Text("לצאת בלי לשמור?") },
+            text = { Text("יש שינויים שלא נשמרו.") },
             confirmButton = {
-                TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("Discard") }
+                TextButton(onClick = { confirmDiscard = false; onDone() }) { Text("לא לשמור") }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDiscard = false; save() }) { Text("Save") }
+                TextButton(onClick = { confirmDiscard = false; save() }) { Text("שמירה") }
             },
         )
     }

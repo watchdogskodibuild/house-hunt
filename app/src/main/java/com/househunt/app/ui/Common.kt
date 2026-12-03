@@ -60,7 +60,7 @@ const val CURRENCY = "₪"
 const val APK_LINK = "https://github.com/watchdogskodibuild/house-hunt/releases/latest/download/HouseHunt.apk"
 
 fun formatPrice(price: Long?): String =
-    if (price == null) "No price yet" else "$CURRENCY${NumberFormat.getIntegerInstance().format(price)}"
+    if (price == null) "עוד אין מחיר" else "${NumberFormat.getIntegerInstance(java.util.Locale.US).format(price)} $CURRENCY"
 
 /** 2,450,000 -> ₪2.45M ; 950,000 -> ₪950K. For tight spaces. */
 fun shortPrice(price: Long?): String {
@@ -189,7 +189,7 @@ fun RatingStars(rating: Int, size: Dp = 16.dp, onChange: ((Int) -> Unit)? = null
             }
             Icon(
                 if (filled) Icons.Filled.Star else Icons.Filled.StarBorder,
-                contentDescription = if (onChange != null) "$i stars" else null,
+                contentDescription = if (onChange != null) "$i כוכבים" else null,
                 tint = if (filled) Palette.Brass else MaterialTheme.colorScheme.outline,
                 modifier = mod,
             )
@@ -253,10 +253,10 @@ private fun Context.launch(intent: Intent, failMessage: String) {
 }
 
 fun Context.dial(phone: String) =
-    launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phone.trim())}")), "No phone app found")
+    launch(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phone.trim())}")), "לא נמצאה אפליקציית טלפון")
 
 fun Context.sms(phone: String) =
-    launch(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(phone.trim())}")), "No messaging app found")
+    launch(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:${Uri.encode(phone.trim())}")), "לא נמצאה אפליקציית הודעות")
 
 /** WhatsApp needs an international number. Local Israeli numbers (05x…) get the 972 prefix. */
 fun Context.whatsapp(phone: String) {
@@ -266,15 +266,15 @@ fun Context.whatsapp(phone: String) {
         if (digits.startsWith("00")) digits = digits.drop(2)
         else if (digits.startsWith("0")) digits = "972" + digits.drop(1)
     }
-    launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")), "Couldn't open WhatsApp")
+    launch(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")), "לא הצלחנו לפתוח את וואטסאפ")
 }
 
 fun Context.openMap(address: String) =
-    launch(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")), "No maps app found")
+    launch(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(address)}")), "לא נמצאה אפליקציית מפות")
 
 fun Context.openLink(link: String) {
     val url = link.trim().let { if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it" }
-    launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Couldn't open link")
+    launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "לא הצלחנו לפתוח את הקישור")
 }
 
 fun Context.shareText(subject: String, text: String) {
@@ -283,7 +283,7 @@ fun Context.shareText(subject: String, text: String) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    launch(Intent.createChooser(send, subject), "Nothing to share with")
+    launch(Intent.createChooser(send, subject), "אין אפליקציה לשיתוף")
 }
 
 /** Shares a house's details, optionally with its photos (e.g. into a WhatsApp chat). */
@@ -304,7 +304,7 @@ fun Context.shareHouse(house: House, vm: HouseViewModel, withPhotos: Boolean) {
         }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    launch(Intent.createChooser(send, "Share house"), "Nothing to share with")
+    launch(Intent.createChooser(send, "שיתוף דירה"), "אין אפליקציה לשיתוף")
 }
 
 fun houseSummary(h: House): String = buildString {
@@ -312,12 +312,12 @@ fun houseSummary(h: House): String = buildString {
     if (h.fullAddress.isNotBlank() && h.fullAddress != h.displayName) appendLine("📍 ${h.fullAddress}")
     appendLine("💰 ${formatPrice(h.price)}")
     val facts = listOfNotNull(
-        h.rooms.takeIf { it.isNotBlank() }?.let { "$it rooms" },
-        h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" },
-        h.floor.takeIf { it.isNotBlank() }?.let { "floor $it" },
+        h.rooms.takeIf { it.isNotBlank() }?.let { "$it חדרים" },
+        h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" },
+        h.floor.takeIf { it.isNotBlank() }?.let { "קומה $it" },
     )
     if (facts.isNotEmpty()) appendLine("📐 ${facts.joinToString(", ")}")
-    appendLine("Status: ${h.status.label}" + if (h.rating > 0) ", ${"★".repeat(h.rating)}" else "")
+    appendLine("סטטוס: ${h.status.label}" + if (h.rating > 0) ", ${"★".repeat(h.rating)}" else "")
     if (h.ownerName.isNotBlank() || h.ownerPhone.isNotBlank()) {
         appendLine("📞 ${listOf(h.ownerName, h.ownerPhone).filter { it.isNotBlank() }.joinToString(" ")}")
     }
@@ -329,7 +329,7 @@ fun houseSummary(h: House): String = buildString {
 }.trim()
 
 fun listSummary(houses: List<House>): String = buildString {
-    appendLine("Our house hunt: ${houses.size} ${if (houses.size == 1) "house" else "houses"}")
+    appendLine("ציד הדירות שלנו: ${if (houses.size == 1) "דירה אחת" else "${houses.size} דירות"}")
     houses.forEachIndexed { i, h ->
         appendLine()
         append("${i + 1}. ${h.displayName}")
@@ -337,8 +337,8 @@ fun listSummary(houses: List<House>): String = buildString {
         appendLine()
         val bits = listOfNotNull(
             h.price?.let { formatPrice(it) },
-            h.rooms.takeIf { it.isNotBlank() }?.let { "$it rooms" },
-            h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" },
+            h.rooms.takeIf { it.isNotBlank() }?.let { "$it חדרים" },
+            h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" },
             h.status.label,
         )
         appendLine("   " + bits.joinToString(", "))
