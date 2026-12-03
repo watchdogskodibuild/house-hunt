@@ -31,7 +31,8 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -201,9 +202,11 @@ fun HouseEditScreen(
     BackHandler(enabled = dirty) { confirmDiscard = true }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(if (id == null) "New house" else "Edit house") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = { if (dirty) confirmDiscard = true else onDone() }) {
                         Icon(Icons.Filled.Close, contentDescription = "Cancel")
@@ -229,9 +232,27 @@ fun HouseEditScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // ---- Import ----
-            Button(onClick = { askUrl = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.Link, contentDescription = null)
-                Text("  Fill in from a listing link")
+            Surface(
+                onClick = { askUrl = true },
+                shape = MaterialTheme.shapes.large,
+                color = Palette.Ink,
+                contentColor = Color.White,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(40.dp).background(Color.White.copy(alpha = 0.14f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Link, contentDescription = null) }
+                    Column(Modifier.padding(start = 14.dp)) {
+                        Text("Fill in from a listing link", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Yad2, Madlan, an agent's site. We read the details for you.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.8f),
+                        )
+                    }
+                }
             }
 
             // ---- Photos ----
@@ -290,7 +311,7 @@ fun HouseEditScreen(
             }
 
             // ---- Basics ----
-            SectionLabel("The house")
+            SectionLabel("The basics")
             Field(title, { title = it }, "Name (e.g. “Sunny 4-room in Ramat Gan”)", caps = KeyboardCapitalization.Sentences)
             Field(address, { address = it }, "Street address", caps = KeyboardCapitalization.Words)
             Field(city, { city = it }, "City / neighborhood", caps = KeyboardCapitalization.Words)
@@ -307,7 +328,7 @@ fun HouseEditScreen(
                 Field(floor, { floor = it }, "Floor", Modifier.weight(1f))
             }
 
-            SectionLabel("Status")
+            SectionLabel("Where we are")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(HouseStatus.entries) { s ->
                     FilterChip(selected = status == s, onClick = { status = s }, label = { Text(s.label) })
@@ -393,7 +414,12 @@ fun HouseEditScreen(
 
 @Composable
 private fun SectionLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
 
 @Composable

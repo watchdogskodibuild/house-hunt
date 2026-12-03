@@ -12,6 +12,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.househunt.app.data.House
 import com.househunt.app.data.HouseRepository
+import com.househunt.app.sync.HuntSync
+import com.househunt.app.sync.SyncState
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -19,19 +21,31 @@ import java.io.File
 class HouseViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = HouseRepository(app)
+    val sync = HuntSync(app, repo, viewModelScope)
+
     val houses: StateFlow<List<House>> = repo.houses
+    val syncState: StateFlow<SyncState> = sync.state
 
     var loaded by mutableStateOf(false)
+        private set
+
+    var userName by mutableStateOf(sync.userName)
         private set
 
     init {
         viewModelScope.launch {
             repo.load()
             loaded = true
+            sync.start()
         }
     }
 
-    fun house(id: String): House? = houses.value.firstOrNull { it.id == id }
+    fun updateUserName(name: String) {
+        sync.userName = name
+        userName = name.trim()
+    }
+
+    fun house(id: String): House? = repo.find(id)
 
     fun save(house: House) {
         viewModelScope.launch { repo.upsert(house) }
@@ -44,6 +58,12 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite(house: House) = save(house.copy(favorite = !house.favorite))
 
     fun photoFile(name: String): File = File(repo.photoDir, name)
+
+    /** A content:// link other apps can read, for sharing a photo. */
+    fun photoShareUri(name: String): Uri {
+        val app = getApplication<Application>()
+        return FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", photoFile(name))
+    }
 
     suspend fun importPhoto(uri: Uri): String? = repo.importPhoto(uri)
 

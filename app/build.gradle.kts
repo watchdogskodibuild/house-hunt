@@ -1,3 +1,5 @@
+import groovy.json.JsonSlurper
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,6 +8,27 @@ plugins {
 
 // Each CI build gets a higher version code so new APKs install over old ones (keeping your data).
 val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
+// Firebase settings for live sync come from app/google-services.json when it exists.
+// Without it the app still builds and works, just without sync.
+@Suppress("UNCHECKED_CAST")
+val firebaseConfig: Map<String, String> = run {
+    val f = file("google-services.json")
+    if (!f.exists()) return@run emptyMap<String, String>()
+    val root = JsonSlurper().parse(f) as Map<String, Any?>
+    val info = root["project_info"] as Map<String, Any?>
+    val clients = root["client"] as List<Map<String, Any?>>
+    fun pkg(c: Map<String, Any?>): Any? =
+        ((c["client_info"] as Map<String, Any?>)["android_client_info"] as Map<String, Any?>)["package_name"]
+    val client = clients.firstOrNull { pkg(it) == "com.househunt.app" } ?: clients.first()
+    val appId = (client["client_info"] as Map<String, Any?>)["mobilesdk_app_id"] as String
+    val apiKey = (client["api_key"] as List<Map<String, Any?>>).first()["current_key"] as String
+    mapOf(
+        "FB_APP_ID" to appId,
+        "FB_API_KEY" to apiKey,
+        "FB_PROJECT_ID" to (info["project_id"] as String),
+    )
+}
 
 android {
     namespace = "com.househunt.app"
@@ -16,7 +39,10 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        versionName = "1.1.$buildNumber"
+        listOf("FB_APP_ID", "FB_API_KEY", "FB_PROJECT_ID").forEach { key ->
+            buildConfigField("String", key, "\"${firebaseConfig[key] ?: ""}\"")
+        }
     }
 
     signingConfigs {
@@ -45,6 +71,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -60,4 +87,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+
+    // Live sync
+    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-auth")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 }

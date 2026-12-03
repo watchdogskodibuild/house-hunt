@@ -1,5 +1,7 @@
 package com.househunt.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,38 +9,49 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SquareFoot
+import androidx.compose.material.icons.filled.Stairs
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +61,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,30 +73,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.househunt.app.HouseViewModel
 import com.househunt.app.data.House
 import com.househunt.app.data.HouseStatus
+import com.househunt.app.sync.SyncStatus
 
 private enum class SortOrder(val label: String) {
     NEWEST("Newest first"),
-    PRICE_LOW("Price: low to high"),
-    PRICE_HIGH("Price: high to low"),
+    PRICE_LOW("Lowest price"),
+    PRICE_HIGH("Highest price"),
     RATING("Best rated"),
-    NAME("Name A–Z"),
+    NAME("Name"),
 }
 
 private const val FILTER_ALL = "ALL"
 private const val FILTER_FAV = "FAV"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HouseListScreen(
     vm: HouseViewModel,
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
+    onHunt: () -> Unit,
 ) {
     val houses by vm.houses.collectAsStateWithLifecycle()
+    val sync by vm.syncState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(FILTER_ALL) }
     var sort by rememberSaveable { mutableStateOf(SortOrder.NEWEST) }
     var sortMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
 
     val shown = remember(houses, query, filter, sort) {
         val q = query.trim().lowercase()
@@ -108,203 +128,357 @@ fun HouseListScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("House Hunt", fontWeight = FontWeight.Bold) },
-                actions = {
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                containerColor = Palette.Ink,
+                contentColor = Color.White,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("Add house", fontWeight = FontWeight.SemiBold) },
+            )
+        },
+    ) { inner ->
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = inner.calculateBottomPadding() + 96.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            // ---- Header ----
+            item {
+                Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("House Hunt", style = MaterialTheme.typography.headlineLarge)
+                            Text(
+                                huntLine(houses.size, sync.status, sync.members, vm.userName),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        HuntButton(sync.status, sync.members, onHunt)
+                        Box {
+                            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = "More") }
+                            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Share this list") },
+                                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                                    enabled = shown.isNotEmpty(),
+                                    onClick = {
+                                        moreMenu = false
+                                        context.shareText("Our house hunt", listSummary(shown))
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Hunt together") },
+                                    leadingIcon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
+                                    onClick = { moreMenu = false; onHunt() },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- Search + sort ----
+            item {
+                Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SearchField(query, { query = it }, Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
                     Box {
-                        IconButton(onClick = { sortMenu = true }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort")
+                        Surface(
+                            onClick = { sortMenu = true },
+                            shape = CircleShape,
+                            color = cardColor,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort: ${sort.label}")
+                            }
                         }
                         DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                             SortOrder.entries.forEach { s ->
                                 DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            s.label,
-                                            fontWeight = if (s == sort) FontWeight.Bold else FontWeight.Normal,
-                                        )
-                                    },
+                                    text = { Text(s.label, fontWeight = if (s == sort) FontWeight.Bold else FontWeight.Normal) },
                                     onClick = { sort = s; sortMenu = false },
                                 )
                             }
                         }
                     }
-                },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAdd,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Add house") },
-            )
-        },
-    ) { inner ->
-        Column(Modifier.padding(inner).fillMaxSize()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search address, city, owner, notes…") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, contentDescription = "Clear") }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            )
+                }
+            }
 
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item {
-                    FilterChip(
-                        selected = filter == FILTER_ALL,
-                        onClick = { filter = FILTER_ALL },
-                        label = { Text("All (${houses.size})") },
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = filter == FILTER_FAV,
-                        onClick = { filter = FILTER_FAV },
-                        label = { Text("Favorites") },
-                        leadingIcon = { Icon(Icons.Filled.Favorite, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    )
-                }
-                items(HouseStatus.entries) { s ->
-                    val count = houses.count { it.status == s }
-                    FilterChip(
-                        selected = filter == s.name,
-                        onClick = { filter = s.name },
-                        label = { Text("${s.label} ($count)") },
-                    )
+            // ---- Filters ----
+            item {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item { Chip("All", houses.size, filter == FILTER_ALL) { filter = FILTER_ALL } }
+                    item {
+                        Chip("Favorites", houses.count { it.favorite }, filter == FILTER_FAV, icon = true) { filter = FILTER_FAV }
+                    }
+                    items(HouseStatus.entries.filter { s -> houses.any { it.status == s } || filter == s.name }) { s ->
+                        Chip(s.label, houses.count { it.status == s }, filter == s.name) { filter = s.name }
+                    }
                 }
             }
 
             if (shown.isEmpty()) {
-                EmptyState(hasAny = houses.isNotEmpty(), loaded = vm.loaded)
+                item { EmptyState(hasAny = houses.isNotEmpty(), loaded = vm.loaded, onAdd = onAdd) }
             } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                items(shown, key = { it.id }) { house ->
+                    HouseCard(
+                        house = house,
+                        vm = vm,
+                        onClick = { onOpen(house.id) },
+                        onFavorite = { vm.toggleFavorite(house) },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun huntLine(count: Int, status: SyncStatus, members: List<String>, me: String): String {
+    val houses = when (count) {
+        0 -> "No houses yet"
+        1 -> "1 house"
+        else -> "$count houses"
+    }
+    val others = members.filter { it != me }
+    val inHunt = status == SyncStatus.SYNCED || status == SyncStatus.OFFLINE || status == SyncStatus.CONNECTING
+    return when {
+        !inHunt -> houses
+        others.isEmpty() -> "$houses, shared hunt"
+        else -> "$houses, shared with ${others.joinToString(" and ")}"
+    }
+}
+
+@Composable
+private fun HuntButton(status: SyncStatus, members: List<String>, onClick: () -> Unit) {
+    val inHunt = status != SyncStatus.OFF && status != SyncStatus.NOT_CONFIGURED
+    if (inHunt && members.isNotEmpty()) {
+        Box(Modifier.clip(CircleShape).clickable(onClick = onClick).padding(6.dp)) {
+            Row {
+                members.take(3).forEachIndexed { i, name ->
+                    Avatar(
+                        name,
+                        size = 32.dp,
+                        modifier = Modifier
+                            .offset(x = (-10 * i).dp)
+                            .background(MaterialTheme.colorScheme.background, CircleShape)
+                            .padding(2.dp),
+                    )
+                }
+            }
+            if (status == SyncStatus.OFFLINE || status == SyncStatus.ERROR) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).size(10.dp).clip(CircleShape)
+                        .background(if (status == SyncStatus.ERROR) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline),
+                )
+            }
+        }
+    } else {
+        IconButton(onClick = onClick) { Icon(Icons.Filled.Groups, contentDescription = "Hunt together") }
+    }
+}
+
+@Composable
+private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = cardColor,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(10.dp))
+            Box(Modifier.weight(1f)) {
+                if (value.isEmpty()) {
+                    Text(
+                        "Search address, owner, notes",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) {
+                IconButton(onClick = { onChange("") }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.Clear, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Chip(label: String, count: Int, selected: Boolean, icon: Boolean = false, onClick: () -> Unit) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text("$label  $count") },
+        leadingIcon = if (icon) {
+            {
+                Icon(
+                    Icons.Filled.Favorite,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = if (selected) Color.White else Palette.Heart,
+                )
+            }
+        } else {
+            null
+        },
+        shape = RoundedCornerShape(50),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = cardColor,
+            selectedContainerColor = Palette.Ink,
+            selectedLabelColor = Color.White,
+            selectedLeadingIconColor = Color.White,
+        ),
+    )
+}
+
+@Composable
+private fun EmptyState(hasAny: Boolean, loaded: Boolean, onAdd: () -> Unit) {
+    if (!loaded) return
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(if (hasAny) "Nothing matches" else "Start your shortlist", style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            if (hasAny) "Try another search or filter."
+            else "Add a house you're interested in, or share a listing from Yad2 or Madlan straight into House Hunt.",
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!hasAny) {
+            Spacer(Modifier.height(20.dp))
+            Surface(onClick = onAdd, shape = RoundedCornerShape(50), color = Palette.Ink, contentColor = Color.White) {
+                Text("Add the first house", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HouseCard(
+    house: House,
+    vm: HouseViewModel,
+    onClick: () -> Unit,
+    onFavorite: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val dim = house.status == HouseStatus.NOT_FOR_ME
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = cardColor,
+        shadowElevation = 1.dp,
+    ) {
+        Column {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 10f)) {
+                val first = house.photos.firstOrNull()
+                if (first != null) {
+                    PhotoImage(vm.photoFile(first), Modifier.fillMaxSize(), maxPx = 900)
+                } else {
+                    HousePlaceholder(Modifier.fillMaxSize())
+                }
+                // Soft shade at the bottom so the tag reads on bright photos.
+                Box(
+                    Modifier.fillMaxWidth().height(80.dp).align(Alignment.BottomCenter)
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)))),
+                )
+                StatusPill(house.status, Modifier.align(Alignment.TopStart).padding(12.dp), onPhoto = true)
+                Surface(
+                    onClick = onFavorite,
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(40.dp),
                 ) {
-                    items(shown, key = { it.id }) { house ->
-                        HouseCard(
-                            house = house,
-                            vm = vm,
-                            onClick = { onOpen(house.id) },
-                            onFavorite = { vm.toggleFavorite(house) },
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            if (house.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                            contentDescription = if (house.favorite) "Remove from favorites" else "Add to favorites",
+                            tint = if (house.favorite) Palette.Heart else Palette.Muted,
                         )
+                    }
+                }
+                KeyTag(house.price, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp))
+                if (house.photos.size > 1) {
+                    Text(
+                        "${house.photos.size} photos",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(14.dp),
+                    )
+                }
+            }
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        house.displayName,
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                        color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (house.rating > 0) {
+                        Spacer(Modifier.width(8.dp))
+                        RatingStars(house.rating, size = 15.dp)
+                    }
+                }
+                if (house.fullAddress.isNotBlank() && house.fullAddress != house.displayName) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+                        Icon(
+                            Icons.Filled.Place,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(15.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            house.fullAddress,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (house.rooms.isNotBlank() || house.sizeSqm.isNotBlank() || house.floor.isNotBlank()) {
+                    HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                        if (house.rooms.isNotBlank()) Fact(Icons.Filled.Bed, "${house.rooms} rooms")
+                        if (house.sizeSqm.isNotBlank()) Fact(Icons.Filled.SquareFoot, "${house.sizeSqm} m²")
+                        if (house.floor.isNotBlank()) Fact(Icons.Filled.Stairs, "Floor ${house.floor}")
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun EmptyState(hasAny: Boolean, loaded: Boolean) {
-    if (!loaded) return
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Icon(
-            Icons.Filled.Home,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(72.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(
-            if (hasAny) "No houses match" else "No houses yet",
-            style = MaterialTheme.typography.titleLarge,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (hasAny) "Try a different search or filter."
-            else "Tap “Add house” to save the first place you're interested in — photos, price, owner, links and notes.",
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun HouseCard(house: House, vm: HouseViewModel, onClick: () -> Unit, onFavorite: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            val thumbMod = Modifier.size(92.dp).clip(RoundedCornerShape(12.dp))
-            val first = house.photos.firstOrNull()
-            if (first != null) PhotoImage(vm.photoFile(first), thumbMod, maxPx = 300) else HousePlaceholder(thumbMod)
-
-            Spacer(Modifier.width(12.dp))
-
-            Column(Modifier.weight(1f)) {
-                Text(
-                    house.displayName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (house.fullAddress.isNotBlank() && house.fullAddress != house.displayName) {
-                    Text(
-                        house.fullAddress,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    formatPrice(house.price),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                )
-                val facts = listOfNotNull(
-                    house.rooms.takeIf { it.isNotBlank() }?.let { "$it rooms" },
-                    house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" },
-                ).joinToString(" · ")
-                if (facts.isNotEmpty()) {
-                    Text(facts, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill(house.status)
-                    Spacer(Modifier.width(8.dp))
-                    if (house.rating > 0) RatingStars(house.rating, size = 14.dp)
-                }
-            }
-
-            IconButton(onClick = onFavorite) {
-                Icon(
-                    if (house.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    contentDescription = "Favorite",
-                    tint = if (house.favorite) Color(0xFFE0245E) else MaterialTheme.colorScheme.outline,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun StatusPill(status: HouseStatus) {
-    val c = statusColor(status)
-    Surface(color = c.copy(alpha = 0.15f), shape = RoundedCornerShape(50)) {
-        Text(
-            status.label,
-            color = c,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
     }
 }

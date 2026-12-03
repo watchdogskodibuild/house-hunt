@@ -1,6 +1,7 @@
 package com.househunt.app.ui
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -11,37 +12,105 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.househunt.app.HouseViewModel
+import com.househunt.app.data.House
 import com.househunt.app.data.HouseStatus
+import com.househunt.app.data.PhotoEvents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.NumberFormat
 
 const val CURRENCY = "₪"
+const val APK_LINK = "https://github.com/watchdogskodibuild/house-hunt/releases/latest/download/HouseHunt.apk"
 
 fun formatPrice(price: Long?): String =
-    if (price == null) "No price" else "$CURRENCY${NumberFormat.getIntegerInstance().format(price)}"
+    if (price == null) "No price yet" else "$CURRENCY${NumberFormat.getIntegerInstance().format(price)}"
+
+/** 2,450,000 -> ₪2.45M ; 950,000 -> ₪950K. For tight spaces. */
+fun shortPrice(price: Long?): String {
+    if (price == null) return "—"
+    return when {
+        price >= 1_000_000 -> CURRENCY + String.format(java.util.Locale.US, "%.2f", price / 1_000_000.0).trimEnd('0').trimEnd('.') + "M"
+        price >= 10_000 -> CURRENCY + (price / 1000) + "K"
+        else -> formatPrice(price)
+    }
+}
+
+// ---------- The key tag: the app's signature price label ----------
+
+/** Price shown as a key tag: ink-blue tag with a brass ring hole. */
+@Composable
+fun KeyTag(price: Long?, modifier: Modifier = Modifier, large: Boolean = false) {
+    val height = if (large) 44.dp else 34.dp
+    val fontSize: TextUnit = if (large) 22.sp else 17.sp
+    Surface(
+        modifier = modifier,
+        color = Palette.Ink,
+        contentColor = Color.White,
+        shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = height / 2, bottomEnd = height / 2),
+        shadowElevation = 3.dp,
+    ) {
+        Row(
+            Modifier.padding(start = 10.dp, end = if (large) 20.dp else 16.dp).height(height),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // The ring hole
+            Box(
+                Modifier
+                    .size(if (large) 12.dp else 10.dp)
+                    .clip(CircleShape)
+                    .background(Palette.Brass)
+                    .padding(2.5.dp)
+                    .clip(CircleShape)
+                    .background(Palette.InkDeep),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                formatPrice(price),
+                fontFamily = Rubik,
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize,
+                letterSpacing = 0.2.sp,
+            )
+        }
+    }
+}
 
 // ---------- Images ----------
 
@@ -61,7 +130,7 @@ private fun decodeSampled(file: File, maxPx: Int): Bitmap? {
     return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
 }
 
-/** Shows a photo from app storage, decoded off the main thread and cached. */
+/** Shows a photo from app storage, decoded off the main thread and cached. Waits for synced photos to arrive. */
 @Composable
 fun PhotoImage(
     file: File,
@@ -71,7 +140,8 @@ fun PhotoImage(
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val key = "${file.path}@$maxPx"
-    val image by produceState<ImageBitmap?>(BitmapCache.cache.get(key)?.asImageBitmap(), key) {
+    val tick = PhotoEvents.tick.intValue
+    val image by produceState<ImageBitmap?>(BitmapCache.cache.get(key)?.asImageBitmap(), key, tick) {
         if (value == null) {
             value = withContext(Dispatchers.IO) {
                 decodeSampled(file, maxPx)?.also { BitmapCache.cache.put(key, it) }?.asImageBitmap()
@@ -82,6 +152,13 @@ fun PhotoImage(
         val img = image
         if (img != null) {
             Image(img, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = contentScale)
+        } else {
+            Icon(
+                Icons.Filled.Home,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                modifier = Modifier.size(32.dp),
+            )
         }
     }
 }
@@ -92,13 +169,13 @@ fun HousePlaceholder(modifier: Modifier = Modifier) {
         Icon(
             Icons.Filled.Home,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(36.dp),
+            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
+            modifier = Modifier.size(48.dp),
         )
     }
 }
 
-// ---------- Rating ----------
+// ---------- Small parts ----------
 
 @Composable
 fun RatingStars(rating: Int, size: Dp = 16.dp, onChange: ((Int) -> Unit)? = null) {
@@ -113,25 +190,59 @@ fun RatingStars(rating: Int, size: Dp = 16.dp, onChange: ((Int) -> Unit)? = null
             Icon(
                 if (filled) Icons.Filled.Star else Icons.Filled.StarBorder,
                 contentDescription = if (onChange != null) "$i stars" else null,
-                tint = if (filled) Color(0xFFF5A623) else MaterialTheme.colorScheme.outline,
+                tint = if (filled) Palette.Brass else MaterialTheme.colorScheme.outline,
                 modifier = mod,
             )
         }
     }
 }
 
-// ---------- Status colours ----------
-
 @Composable
 fun statusColor(status: HouseStatus): Color = when (status) {
     HouseStatus.INTERESTED -> MaterialTheme.colorScheme.primary
-    HouseStatus.VISIT_PLANNED -> Color(0xFF3B6FD8)
-    HouseStatus.VISITED -> Color(0xFF7A4FC2)
-    HouseStatus.OFFER_MADE -> Color(0xFFC77700)
+    HouseStatus.VISIT_PLANNED -> Color(0xFF1F7A8C)
+    HouseStatus.VISITED -> Color(0xFF6A55A8)
+    HouseStatus.OFFER_MADE -> Color(0xFFB8621B)
     HouseStatus.NOT_FOR_ME -> MaterialTheme.colorScheme.outline
 }
 
-// ---------- Intents (call, sms, whatsapp, maps, web) ----------
+@Composable
+fun StatusPill(status: HouseStatus, modifier: Modifier = Modifier, onPhoto: Boolean = false) {
+    val c = statusColor(status)
+    Surface(
+        modifier = modifier,
+        color = if (onPhoto) Color.White.copy(alpha = 0.92f) else c.copy(alpha = 0.14f),
+        shape = RoundedCornerShape(50),
+    ) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(c))
+            Spacer(Modifier.width(6.dp))
+            Text(status.label, color = if (onPhoto) Palette.Text else c, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+/** A round initial for a person. */
+@Composable
+fun Avatar(name: String, size: Dp = 32.dp, modifier: Modifier = Modifier) {
+    val initial = name.trim().firstOrNull()?.uppercase() ?: "?"
+    val colors = listOf(Palette.Ink, Color(0xFF1F7A8C), Color(0xFF6A55A8), Color(0xFFB8621B), Color(0xFF3D6B3A))
+    val bg = colors[(name.trim().hashCode() and 0x7fffffff) % colors.size]
+    Box(modifier.size(size).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
+        Text(initial, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.42f).sp)
+    }
+}
+
+/** Icon + value pair for rooms / size / floor. */
+@Composable
+fun Fact(icon: ImageVector, value: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(17.dp))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+// ---------- Intents (call, sms, whatsapp, maps, web, share) ----------
 
 private fun Context.launch(intent: Intent, failMessage: String) {
     try {
@@ -172,5 +283,65 @@ fun Context.shareText(subject: String, text: String) {
         putExtra(Intent.EXTRA_SUBJECT, subject)
         putExtra(Intent.EXTRA_TEXT, text)
     }
+    launch(Intent.createChooser(send, subject), "Nothing to share with")
+}
+
+/** Shares a house's details, optionally with its photos (e.g. into a WhatsApp chat). */
+fun Context.shareHouse(house: House, vm: HouseViewModel, withPhotos: Boolean) {
+    val text = houseSummary(house)
+    val uris = if (withPhotos) house.photos.filter { vm.photoFile(it).exists() }.map { vm.photoShareUri(it) } else emptyList()
+    if (uris.isEmpty()) {
+        shareText(house.displayName, text)
+        return
+    }
+    val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+        type = "image/jpeg"
+        putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        putExtra(Intent.EXTRA_TEXT, text)
+        putExtra(Intent.EXTRA_SUBJECT, house.displayName)
+        clipData = ClipData.newRawUri(null, uris.first()).also { clip ->
+            uris.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+        }
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
     launch(Intent.createChooser(send, "Share house"), "Nothing to share with")
 }
+
+fun houseSummary(h: House): String = buildString {
+    appendLine("🏠 ${h.displayName}")
+    if (h.fullAddress.isNotBlank() && h.fullAddress != h.displayName) appendLine("📍 ${h.fullAddress}")
+    appendLine("💰 ${formatPrice(h.price)}")
+    val facts = listOfNotNull(
+        h.rooms.takeIf { it.isNotBlank() }?.let { "$it rooms" },
+        h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" },
+        h.floor.takeIf { it.isNotBlank() }?.let { "floor $it" },
+    )
+    if (facts.isNotEmpty()) appendLine("📐 ${facts.joinToString(", ")}")
+    appendLine("Status: ${h.status.label}" + if (h.rating > 0) ", ${"★".repeat(h.rating)}" else "")
+    if (h.ownerName.isNotBlank() || h.ownerPhone.isNotBlank()) {
+        appendLine("📞 ${listOf(h.ownerName, h.ownerPhone).filter { it.isNotBlank() }.joinToString(" ")}")
+    }
+    h.links.forEach { appendLine(it) }
+    if (h.notes.isNotBlank()) {
+        appendLine()
+        appendLine(h.notes)
+    }
+}.trim()
+
+fun listSummary(houses: List<House>): String = buildString {
+    appendLine("Our house hunt: ${houses.size} ${if (houses.size == 1) "house" else "houses"}")
+    houses.forEachIndexed { i, h ->
+        appendLine()
+        append("${i + 1}. ${h.displayName}")
+        if (h.fullAddress.isNotBlank() && h.fullAddress != h.displayName) append(", ${h.fullAddress}")
+        appendLine()
+        val bits = listOfNotNull(
+            h.price?.let { formatPrice(it) },
+            h.rooms.takeIf { it.isNotBlank() }?.let { "$it rooms" },
+            h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" },
+            h.status.label,
+        )
+        appendLine("   " + bits.joinToString(", "))
+        h.links.firstOrNull()?.let { appendLine("   $it") }
+    }
+}.trim()

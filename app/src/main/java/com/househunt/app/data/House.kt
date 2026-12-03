@@ -36,6 +36,8 @@ data class House(
     val photos: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),
+    val addedBy: String = "",
+    val updatedBy: String = "",
 ) {
     /** Name to show in lists: the title, else the address, else a placeholder. */
     val displayName: String
@@ -63,7 +65,34 @@ data class House(
         put("photos", JSONArray(photos))
         put("createdAt", createdAt)
         put("updatedAt", updatedAt)
+        put("addedBy", addedBy)
+        put("updatedBy", updatedBy)
     }
+
+    /** Shape stored in the shared (synced) hunt. */
+    fun toMap(): Map<String, Any?> = mapOf(
+        "id" to id,
+        "title" to title,
+        "address" to address,
+        "city" to city,
+        "price" to price,
+        "rooms" to rooms,
+        "sizeSqm" to sizeSqm,
+        "floor" to floor,
+        "status" to status.name,
+        "rating" to rating,
+        "favorite" to favorite,
+        "ownerName" to ownerName,
+        "ownerPhone" to ownerPhone,
+        "links" to links,
+        "notes" to notes,
+        "photos" to photos,
+        "createdAt" to createdAt,
+        "updatedAt" to updatedAt,
+        "addedBy" to addedBy,
+        "updatedBy" to updatedBy,
+        "deleted" to false,
+    )
 
     companion object {
         fun fromJson(o: JSONObject): House = House(
@@ -85,7 +114,37 @@ data class House(
             photos = o.optJSONArray("photos").toStringList(),
             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
             updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
+            addedBy = o.optString("addedBy"),
+            updatedBy = o.optString("updatedBy"),
         )
+
+        fun fromMap(id: String, m: Map<String, Any?>): House {
+            fun str(k: String) = (m[k] as? String).orEmpty()
+            fun long(k: String) = (m[k] as? Number)?.toLong()
+            fun strings(k: String) = (m[k] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() } ?: emptyList()
+            return House(
+                id = id,
+                title = str("title"),
+                address = str("address"),
+                city = str("city"),
+                price = long("price"),
+                rooms = str("rooms"),
+                sizeSqm = str("sizeSqm"),
+                floor = str("floor"),
+                status = HouseStatus.parse(m["status"] as? String),
+                rating = (long("rating") ?: 0L).toInt().coerceIn(0, 5),
+                favorite = m["favorite"] as? Boolean ?: false,
+                ownerName = str("ownerName"),
+                ownerPhone = str("ownerPhone"),
+                links = strings("links"),
+                notes = str("notes"),
+                photos = strings("photos"),
+                createdAt = long("createdAt") ?: System.currentTimeMillis(),
+                updatedAt = long("updatedAt") ?: 0L,
+                addedBy = str("addedBy"),
+                updatedBy = str("updatedBy"),
+            )
+        }
 
         private fun JSONArray?.toStringList(): List<String> {
             if (this == null) return emptyList()

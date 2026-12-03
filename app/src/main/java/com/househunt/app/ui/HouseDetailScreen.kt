@@ -6,24 +6,31 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Close
@@ -32,21 +39,22 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SquareFoot
+import androidx.compose.material.icons.filled.Stairs
+import androidx.compose.material.icons.filled.TextSnippet
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,12 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -68,10 +76,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.househunt.app.HouseViewModel
 import com.househunt.app.data.House
+import com.househunt.app.data.HouseStatus
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HouseDetailScreen(
     vm: HouseViewModel,
@@ -84,158 +92,212 @@ fun HouseDetailScreen(
     val context = LocalContext.current
     var confirmDelete by remember { mutableStateOf(false) }
     var viewerStart by remember { mutableStateOf<Int?>(null) }
+    var shareMenu by remember { mutableStateOf(false) }
+    var moreMenu by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(house?.displayName ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                },
-                actions = {
-                    if (house != null) {
-                        IconButton(onClick = { vm.toggleFavorite(house) }) {
-                            Icon(
-                                if (house.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                                contentDescription = "Favorite",
-                                tint = if (house.favorite) Color(0xFFE0245E) else MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
-                        IconButton(onClick = { context.shareText(house.displayName, summary(house)) }) {
-                            Icon(Icons.Filled.Share, contentDescription = "Share")
-                        }
-                        IconButton(onClick = onEdit) { Icon(Icons.Filled.Edit, contentDescription = "Edit") }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
-                    }
-                },
-            )
-        },
-    ) { inner ->
-        if (house == null) {
-            Box(Modifier.padding(inner).fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("This house was deleted.")
+    if (house == null) {
+        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("This house was deleted.", style = MaterialTheme.typography.titleMedium)
+                TextButton(onClick = onBack) { Text("Back to the list") }
             }
-            return@Scaffold
         }
+        return
+    }
 
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(
             Modifier
-                .padding(inner)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .navigationBarsPadding()
+                .padding(bottom = 32.dp),
         ) {
-            PhotoPager(house, vm, onOpen = { viewerStart = it })
+            Hero(house, vm, onOpen = { viewerStart = it })
 
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column {
-                    Text(
-                        formatPrice(house.price),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusPill(house.status)
-                        Spacer(Modifier.width(10.dp))
-                        RatingStars(house.rating, size = 20.dp, onChange = { vm.save(house.copy(rating = it)) })
-                    }
-                }
-
-                // Property
-                Section("Property") {
-                    if (house.fullAddress.isNotBlank()) {
-                        Row(
-                            Modifier.fillMaxWidth().clickable { context.openMap(house.fullAddress) }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text(house.fullAddress, modifier = Modifier.weight(1f))
-                            Icon(Icons.Filled.Map, contentDescription = "Open in maps", tint = MaterialTheme.colorScheme.primary)
+            // Content sheet overlapping the photo
+            Surface(
+                modifier = Modifier.fillMaxWidth().offset(y = (-28).dp),
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                color = MaterialTheme.colorScheme.background,
+            ) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        KeyTag(house.price, large = true)
+                        Text(house.displayName, style = MaterialTheme.typography.headlineMedium)
+                        if (house.fullAddress.isNotBlank()) {
+                            Row(
+                                Modifier.clip(RoundedCornerShape(8.dp)).clickable { context.openMap(house.fullAddress) }.padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text(house.fullAddress, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+                                Spacer(Modifier.width(6.dp))
+                                Text("Map", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                            }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Fact("Rooms", house.rooms, Modifier.weight(1f))
-                        Fact("Size", house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" } ?: "", Modifier.weight(1f))
-                        Fact("Floor", house.floor, Modifier.weight(1f))
+
+                    // Facts
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FactTile(Icons.Filled.Bed, house.rooms, "Rooms", Modifier.weight(1f))
+                        FactTile(Icons.Filled.SquareFoot, house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it m²" }.orEmpty(), "Size", Modifier.weight(1f))
+                        FactTile(Icons.Filled.Stairs, house.floor, "Floor", Modifier.weight(1f))
                     }
-                    if (house.price != null && house.sizeSqm.toDoubleOrNull()?.let { it > 0 } == true) {
-                        val perM = house.price / house.sizeSqm.toDouble()
+                    val size = house.sizeSqm.toDoubleOrNull()
+                    if (house.price != null && size != null && size > 0) {
                         Text(
-                            "${formatPrice(perM.toLong())} per m²",
-                            style = MaterialTheme.typography.bodySmall,
+                            "${formatPrice((house.price / size).toLong())} per m²",
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.offset(y = (-8).dp),
                         )
                     }
-                }
 
-                // Owner
-                if (house.ownerName.isNotBlank() || house.ownerPhone.isNotBlank()) {
-                    Section("Owner / contact") {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                if (house.ownerName.isNotBlank()) Text(house.ownerName, fontWeight = FontWeight.SemiBold)
-                                if (house.ownerPhone.isNotBlank()) {
-                                    Text(house.ownerPhone, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Status + rating, editable in place
+                    Section("Where we are") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
+                            items(HouseStatus.entries) { s ->
+                                val selected = s == house.status
+                                val c = statusColor(s)
+                                Surface(
+                                    onClick = { if (!selected) vm.save(house.copy(status = s)) },
+                                    shape = RoundedCornerShape(50),
+                                    color = if (selected) c else Color.Transparent,
+                                    contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Text(s.label, Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
                                 }
                             }
                         }
-                        if (house.ownerPhone.isNotBlank()) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ActionButton("Call", Icons.Filled.Call, Modifier.weight(1f)) { context.dial(house.ownerPhone) }
-                                ActionButton("SMS", Icons.AutoMirrored.Filled.Message, Modifier.weight(1f)) { context.sms(house.ownerPhone) }
-                                ActionButton("WhatsApp", Icons.Filled.Chat, Modifier.weight(1f)) { context.whatsapp(house.ownerPhone) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Our rating", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            RatingStars(house.rating, size = 30.dp, onChange = { vm.save(house.copy(rating = it)) })
+                        }
+                    }
+
+                    // Contact
+                    if (house.ownerName.isNotBlank() || house.ownerPhone.isNotBlank()) {
+                        Section("Contact") {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(house.ownerName.ifBlank { "?" }, size = 44.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    if (house.ownerName.isNotBlank()) Text(house.ownerName, style = MaterialTheme.typography.titleMedium)
+                                    if (house.ownerPhone.isNotBlank()) {
+                                        Text(house.ownerPhone, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                            if (house.ownerPhone.isNotBlank()) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    ContactButton("Call", Icons.Filled.Call, Palette.Ink, Modifier.weight(1f)) { context.dial(house.ownerPhone) }
+                                    ContactButton("WhatsApp", Icons.Filled.Chat, Color(0xFF1C8C4E), Modifier.weight(1f)) { context.whatsapp(house.ownerPhone) }
+                                    ContactButton("SMS", Icons.AutoMirrored.Filled.Message, Color(0xFF3D5A73), Modifier.weight(1f)) { context.sms(house.ownerPhone) }
+                                }
                             }
                         }
                     }
-                }
 
-                // Links
-                if (house.links.isNotEmpty()) {
-                    Section("Links") {
-                        house.links.forEach { link ->
-                            Row(
-                                Modifier.fillMaxWidth().clickable { context.openLink(link) }.padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    link,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    textDecoration = TextDecoration.Underline,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open", tint = MaterialTheme.colorScheme.primary)
+                    // Links
+                    if (house.links.isNotEmpty()) {
+                        Section("Listing links") {
+                            house.links.forEach { link ->
+                                Row(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { context.openLink(link) }.padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        link.removePrefix("https://").removePrefix("http://").removePrefix("www."),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = "Open", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
-                }
 
-                // Notes
-                if (house.notes.isNotBlank()) {
-                    Section("Notes") { Text(house.notes) }
-                }
+                    if (house.notes.isNotBlank()) {
+                        Section("Notes") { Text(house.notes, style = MaterialTheme.typography.bodyLarge) }
+                    }
 
-                val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
-                Text(
-                    "Added ${df.format(Date(house.createdAt))} · Updated ${df.format(Date(house.updatedAt))}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                    Text(
+                        historyLine(house),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // Floating top controls over the photo
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack)
+            Spacer(Modifier.weight(1f))
+            RoundButton(
+                if (house.favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                if (house.favorite) "Remove from favorites" else "Add to favorites",
+                tint = if (house.favorite) Palette.Heart else Palette.Text,
+            ) { vm.toggleFavorite(house) }
+            Spacer(Modifier.width(8.dp))
+            Box {
+                RoundButton(Icons.Filled.Share, "Share") { shareMenu = true }
+                DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Share with photos") },
+                        leadingIcon = { Icon(Icons.Filled.PhotoLibrary, contentDescription = null) },
+                        enabled = house.photos.isNotEmpty(),
+                        onClick = { shareMenu = false; context.shareHouse(house, vm, withPhotos = true) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Share details only") },
+                        leadingIcon = { Icon(Icons.Filled.TextSnippet, contentDescription = null) },
+                        onClick = { shareMenu = false; context.shareHouse(house, vm, withPhotos = false) },
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            RoundButton(Icons.Filled.Edit, "Edit", onClick = onEdit)
+            Spacer(Modifier.width(8.dp))
+            Box {
+                RoundButton(Icons.Filled.MoreVert, "More") { moreMenu = true }
+                DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+                    if (house.fullAddress.isNotBlank()) {
+                        DropdownMenuItem(
+                            text = { Text("Open in maps") },
+                            leadingIcon = { Icon(Icons.Filled.Map, contentDescription = null) },
+                            onClick = { moreMenu = false; context.openMap(house.fullAddress) },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Delete house", color = MaterialTheme.colorScheme.error) },
+                        leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                        onClick = { moreMenu = false; confirmDelete = true },
+                    )
+                }
             }
         }
     }
 
-    if (confirmDelete && house != null) {
+    if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text("Delete this house?") },
-            text = { Text("“${house.displayName}” and its ${house.photos.size} photo(s) will be removed. This can't be undone.") },
+            text = {
+                Text(
+                    "“${house.displayName}” and its ${house.photos.size} photo(s) will be removed" +
+                        (if (vm.syncState.value.code != null) " for everyone in the hunt" else "") + ". This can't be undone.",
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
@@ -243,44 +305,64 @@ fun HouseDetailScreen(
                     vm.delete(house.id)
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } },
         )
     }
 
     val start = viewerStart
-    if (start != null && house != null && house.photos.isNotEmpty()) {
+    if (start != null && house.photos.isNotEmpty()) {
         PhotoViewer(house, vm, start) { viewerStart = null }
     }
 }
 
+private fun historyLine(h: House): String {
+    val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
+    val added = "Added ${df.format(Date(h.createdAt))}" + if (h.addedBy.isNotBlank()) " by ${h.addedBy}" else ""
+    val edited = if (h.updatedAt - h.createdAt > 60_000) {
+        ". Last edited ${df.format(Date(h.updatedAt))}" + if (h.updatedBy.isNotBlank()) " by ${h.updatedBy}" else ""
+    } else {
+        ""
+    }
+    return "$added$edited."
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PhotoPager(house: House, vm: HouseViewModel, onOpen: (Int) -> Unit) {
+private fun Hero(house: House, vm: HouseViewModel, onOpen: (Int) -> Unit) {
+    val heroHeight = 380.dp
     if (house.photos.isEmpty()) {
-        HousePlaceholder(Modifier.fillMaxWidth().height(180.dp))
+        HousePlaceholder(Modifier.fillMaxWidth().height(260.dp))
         return
     }
     val pager = rememberPagerState { house.photos.size }
-    Box {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(280.dp)) { page ->
+    Box(Modifier.fillMaxWidth().height(heroHeight)) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             PhotoImage(
                 vm.photoFile(house.photos[page]),
                 Modifier.fillMaxSize().clickable { onOpen(page) },
-                maxPx = 1200,
+                maxPx = 1400,
             )
         }
+        // Shade under the floating buttons
+        Box(
+            Modifier.fillMaxWidth().height(120.dp)
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Transparent))),
+        )
         if (house.photos.size > 1) {
-            Text(
-                "${pager.currentPage + 1} / ${house.photos.size}",
-                color = Color.White,
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(12.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val count = house.photos.size.coerceAtMost(10)
+                repeat(count) { i ->
+                    val active = i == pager.currentPage.coerceAtMost(count - 1)
+                    Box(
+                        Modifier.size(width = if (active) 18.dp else 7.dp, height = 7.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = if (active) 1f else 0.6f)),
+                    )
+                }
+            }
         }
     }
 }
@@ -304,56 +386,56 @@ private fun PhotoViewer(house: House, vm: HouseViewModel, start: Int, onClose: (
                 Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
             }
             Text(
-                "${pager.currentPage + 1} / ${house.photos.size}",
+                "${pager.currentPage + 1} of ${house.photos.size}",
                 color = Color.White,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp),
             )
         }
     }
 }
 
 @Composable
+private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) =
+    RoundButton(icon, label, Palette.Text, onClick)
+
+@Composable
+private fun RoundButton(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = Color.White.copy(alpha = 0.94f), shadowElevation = 2.dp, modifier = Modifier.size(42.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            HorizontalDivider()
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cardColor) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             content()
         }
     }
 }
 
 @Composable
-private fun Fact(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.ifBlank { "—" }, style = MaterialTheme.typography.titleMedium)
+private fun FactTile(icon: ImageVector, value: String, label: String, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = cardColor) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(value.ifBlank { "—" }, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
 @Composable
-private fun ActionButton(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = modifier) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(label, maxLines = 1)
+private fun ContactButton(label: String, icon: ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(14.dp), color = color, contentColor = Color.White) {
+        Column(Modifier.padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.height(3.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium, maxLines = 1)
+        }
     }
 }
-
-private fun summary(h: House): String = buildString {
-    appendLine(h.displayName)
-    if (h.fullAddress.isNotBlank() && h.fullAddress != h.displayName) appendLine(h.fullAddress)
-    appendLine("Price: ${formatPrice(h.price)}")
-    if (h.rooms.isNotBlank()) appendLine("Rooms: ${h.rooms}")
-    if (h.sizeSqm.isNotBlank()) appendLine("Size: ${h.sizeSqm} m²")
-    if (h.floor.isNotBlank()) appendLine("Floor: ${h.floor}")
-    appendLine("Status: ${h.status.label}")
-    if (h.ownerName.isNotBlank() || h.ownerPhone.isNotBlank()) {
-        appendLine("Contact: ${listOf(h.ownerName, h.ownerPhone).filter { it.isNotBlank() }.joinToString(" – ")}")
-    }
-    h.links.forEach { appendLine(it) }
-    if (h.notes.isNotBlank()) {
-        appendLine()
-        appendLine(h.notes)
-    }
-}.trim()
