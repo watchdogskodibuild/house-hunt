@@ -130,7 +130,12 @@ label.f span { display: block; font-size: 14px; color: var(--muted); margin-bott
 .gallery .g { position: relative; aspect-ratio: 4/3; border-radius: 12px; overflow: hidden; background: var(--ink-soft); }
 .gallery img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
 .gallery .x { position: absolute; top: 6px; inset-inline-end: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; line-height: 1; }
-.gallery .g.pending { outline: 2px dashed var(--brass); outline-offset: -2px; }
+.gallery .g.pending { outline: 3px solid var(--ink); outline-offset: -3px; }
+.gallery .g.pending img { cursor: pointer; }
+.gallery .g.off { outline: 2px dashed var(--line); outline-offset: -2px; }
+.gallery .g.off img { opacity: .4; }
+.gallery .pick { position: absolute; top: 6px; inset-inline-start: 6px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: #fff; display: grid; place-items: center; font-size: 14px; pointer-events: none; }
+.gallery .g.off .pick { background: rgba(255,255,255,.9); border: 1.5px solid var(--muted); }
 .gallery .add { border: 2px dashed var(--line); background: transparent; border-radius: 12px; color: var(--muted); aspect-ratio: 4/3; }
 .hero { border-radius: 18px; overflow: hidden; aspect-ratio: 16/9; background: var(--ink-soft); position: relative; }
 .hero img { width: 100%; height: 100%; object-fit: cover; }
@@ -261,6 +266,7 @@ const ICON = {
   bed: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 18h18M3 14h18M6 10V7h5v3"/></svg>',
   size: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9h4M4 14h2M9 4v3M14 4v2"/></svg>',
   floor: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><path d="M4 20h4v-4h4v-4h4V8h4"/></svg>',
+  land: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5C6875" stroke-width="2"><path d="M3 20h18M5 20l4-8 3 4 3-6 4 10"/></svg>',
   pin: '<svg width="14" height="14" viewBox="0 0 24 24" fill="#5C6875"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5Z"/></svg>',
   heart: (on) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="${on ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9Z"/></svg>`,
   house: '<svg width="46" height="46" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 2 12h3v9h14v-9h3Z"/></svg>',
@@ -317,10 +323,10 @@ function demoStore() {
   const P = { a: svg("#9BB7D4", "#6E8B5A"), b: svg("#E3C9A6", "#8A7B6A"), c: svg("#B9C8D8", "#55708C"), d: svg("#D7D2C8", "#A59B8C") };
   const now = Date.now();
   let houses = [
-    { id: "1", title: "4 חדרים מוארת עם מרפסת", address: "הרצל 12", city: "רמת גן", price: 2450000, rooms: "4", sizeSqm: "102", floor: "3", status: "VISIT_PLANNED", rating: 4, favorite: true, ownerName: "משה לוי", ownerPhone: "050-1234567", links: ["https://www.yad2.co.il/item/abc"], notes: "ביקור ביום ראשון ב־18:00. לשאול על חניה.", photos: ["a", "b"], createdAt: now - 864e5 * 2, updatedAt: now - 36e5, addedBy: "דנה", updatedBy: "אבי" },
-    { id: "2", title: "", address: "ויצמן 20", city: "כפר סבא", price: 3200000, rooms: "5", sizeSqm: "160", floor: "7", status: "INTERESTED", rating: 3, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: ["c"], createdAt: now - 864e5, updatedAt: now - 864e5, addedBy: "אבי", updatedBy: "אבי" },
+    { id: "1", title: "4 חדרים מוארת עם מרפסת", address: "הרצל 12", city: "רמת גן", price: 2450000, rooms: "4", sizeSqm: "102", landSqm: "", floor: "3", status: "VISIT_PLANNED", rating: 4, favorite: true, ownerName: "משה לוי", ownerPhone: "050-1234567", links: ["https://www.yad2.co.il/item/abc"], notes: "ביקור ביום ראשון ב־18:00. לשאול על חניה.", photos: ["a", "b"], createdAt: now - 864e5 * 2, updatedAt: now - 36e5, addedBy: "דנה", updatedBy: "אבי" },
+    { id: "2", title: "", address: "ויצמן 20", city: "כפר סבא", price: 3200000, rooms: "5", sizeSqm: "160", landSqm: "", floor: "7", status: "INTERESTED", rating: 3, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: ["c"], createdAt: now - 864e5, updatedAt: now - 864e5, addedBy: "אבי", updatedBy: "אבי" },
     { id: "3", title: "3.5 חדרים ליד הפארק", address: "ביאליק 5", city: "גבעתיים", price: 1980000, rooms: "3.5", sizeSqm: "78", floor: "1", status: "VISITED", rating: 5, favorite: true, ownerName: "רונית", ownerPhone: "052-7654321", links: [], notes: "שקטה מאוד, מטבח צריך שיפוץ.", photos: ["d"], createdAt: now - 864e5 * 5, updatedAt: now - 864e5 * 3, addedBy: "דנה", updatedBy: "דנה" },
-    { id: "4", title: "דירת גן", address: "הנשיא 8", city: "רעננה", price: null, rooms: "4", sizeSqm: "", floor: "קרקע", status: "NOT_FOR_ME", rating: 1, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: [], createdAt: now - 864e5 * 9, updatedAt: now - 864e5 * 9, addedBy: "אבי", updatedBy: "אבי" },
+    { id: "4", title: "בית פרטי עם גינה", address: "הנשיא 8", city: "רעננה", price: 4600000, rooms: "6", sizeSqm: "210", landSqm: "450", floor: "קרקע", status: "NOT_FOR_ME", rating: 1, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: [], createdAt: now - 864e5 * 9, updatedAt: now - 864e5 * 9, addedBy: "אבי", updatedBy: "אבי" },
   ];
   let cb = () => {};
   return {
@@ -476,9 +482,10 @@ function renderGrid(root, list) {
       <div class="body">
         <div class="row"><span class="title">${esc(displayName(h))}</span>${h.rating ? stars(h.rating) : ""}</div>
         ${fullAddress(h) && fullAddress(h) !== displayName(h) ? `<div class="addr">${ICON.pin} ${esc(fullAddress(h))}</div>` : ""}
-        ${h.rooms || h.sizeSqm || h.floor ? `<div class="facts">
+        ${h.rooms || h.sizeSqm || h.landSqm || h.floor ? `<div class="facts">
           ${h.rooms ? `<span>${ICON.bed}${esc(h.rooms)} חד׳</span>` : ""}
           ${h.sizeSqm ? `<span>${ICON.size}${esc(h.sizeSqm)} מ״ר</span>` : ""}
+          ${h.landSqm ? `<span>${ICON.land}מגרש ${esc(h.landSqm)}</span>` : ""}
           ${h.floor ? `<span>${ICON.floor}קומה ${esc(h.floor)}</span>` : ""}
         </div>` : ""}
       </div>
@@ -499,7 +506,7 @@ function renderGrid(root, list) {
 function renderTable(root, list) {
   const cols = [
     ["", null], ["בית", (h) => displayName(h)], ["עיר", (h) => h.city || ""], ["מחיר", (h) => h.price ?? Infinity],
-    ["חדרים", (h) => Number(h.rooms) || 0], ["מ״ר", (h) => Number(h.sizeSqm) || 0], ["₪ למ״ר", (h) => ppm(h) ?? Infinity],
+    ["חדרים", (h) => Number(h.rooms) || 0], ["מ״ר בנוי", (h) => Number(h.sizeSqm) || 0], ["מגרש", (h) => Number(h.landSqm) || 0], ["₪ למ״ר בנוי", (h) => ppm(h) ?? Infinity],
     ["קומה", (h) => h.floor || ""], ["סטטוס", (h) => STATUSES.findIndex((s) => s[0] === h.status)], ["דירוג", (h) => -(h.rating || 0)],
     ["עודכן", (h) => -(h.updatedAt || 0)],
   ];
@@ -517,6 +524,7 @@ function renderTable(root, list) {
       <td class="num">${h.price ? fmtPrice(h.price) : "—"}</td>
       <td class="num">${esc(h.rooms || "—")}</td>
       <td class="num">${esc(h.sizeSqm || "—")}</td>
+      <td class="num">${esc(h.landSqm || "—")}</td>
       <td class="num">${ppm(h) ? fmtPrice(ppm(h)) : "—"}</td>
       <td>${esc(h.floor || "—")}</td>
       <td><span class="dot" style="background:${color}"></span> ${label}</td>
@@ -550,22 +558,25 @@ function escClose(e) { if (e.key === "Escape") closeOverlay(); }
 
 function openDrawer(house, imported) {
   const isNew = !house;
+  let withNotes = localStorage.getItem("hh.notes") !== "0";
   const h = house ? structuredClone(house) : {
-    id: uid4(), title: "", address: "", city: "", price: null, rooms: "", sizeSqm: "", floor: "", status: "INTERESTED",
+    id: uid4(), title: "", address: "", city: "", price: null, rooms: "", sizeSqm: "", landSqm: "", floor: "", status: "INTERESTED",
     rating: 0, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: [], photoUrls: [],
   };
   if (imported) {
     const set = (k, v) => { if (v && !h[k]) h[k] = v; };
     set("title", imported.title); set("address", imported.address); set("city", imported.city);
     if (imported.price && !h.price) h.price = imported.price;
-    set("rooms", imported.rooms); set("sizeSqm", imported.size); set("floor", imported.floor);
+    set("rooms", imported.rooms); set("sizeSqm", imported.size); set("landSqm", imported.land); set("floor", imported.floor);
     set("ownerName", imported.ownerName); set("ownerPhone", imported.phone);
-    if (imported.description && !h.notes) h.notes = imported.description;
+    if (imported.description && !h.notes && withNotes) h.notes = imported.description;
     if (imported.url && !(h.links || []).includes(imported.url)) h.links = [...(h.links || []), imported.url];
     h.photoUrls = [...(h.photoUrls || []), ...(imported.images || [])];
     h.pageUrl = imported.url || "";
   }
   const removedPhotos = [];
+  // Imported listing photos: only the main one starts selected; click others to add them.
+  const picked = new Set(imported ? (imported.images || []).slice(0, 1) : (h.photoUrls || []));
   const ov = $("#overlay");
   ov.innerHTML = `<div class="scrim"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="פרטי בית">
     <div class="drawer-head">
@@ -574,7 +585,8 @@ function openDrawer(house, imported) {
       <button class="btn icon-btn small" id="d-close" aria-label="סגירה">✕</button>
     </div>
     <div class="drawer-body">
-      ${imported ? `<div class="found">מילאנו ${Object.keys(imported).filter((k) => imported[k] && !["url", "found", "images"].includes(k)).length} פרטים מהמודעה${imported.images?.length ? ` ו־${imported.images.length} תמונות` : ""}. בדקו ושמרו. התמונות יישמרו בחיפוש כשאחד הטלפונים יפתח את האפליקציה.</div>` : ""}
+      ${imported ? `<div class="found">מילאנו ${Object.keys(imported).filter((k) => imported[k] && !["url", "found", "images", "description"].includes(k)).length} פרטים מהמודעה. בדקו ושמרו.${imported.images?.length ? ` מצאנו ${imported.images.length} תמונות: הראשונה נבחרה, לחצו על אחרות כדי להוסיף אותן. הן יישמרו בחיפוש כשאחד הטלפונים יפתח את האפליקציה.` : ""}
+        ${imported.description ? `<label style="display:flex;gap:8px;align-items:center;margin-top:8px;cursor:pointer"><input type="checkbox" id="d-notes" ${withNotes ? "checked" : ""}> להעתיק את תיאור המודעה להערות</label>` : ""}</div>` : ""}
       <div class="hero" id="d-hero"><div class="ph-empty">${ICON.house}</div><span class="tag"><span class="keytag large${h.price ? "" : " none"}" id="d-tag">${fmtPrice(h.price)}</span></span></div>
       <div class="panel">
         <h3>תמונות</h3>
@@ -595,10 +607,11 @@ function openDrawer(house, imported) {
           <label class="f"><span>עיר / שכונה</span><input class="input" data-k="city"></label>
         </div>
         <label class="f"><span>מחיר (₪)</span><input class="input" data-k="price" inputmode="numeric"></label>
-        <div class="cols">
-          <label class="f"><span>חדרים</span><input class="input" data-k="rooms"></label>
-          <label class="f"><span>גודל במ״ר</span><input class="input" data-k="sizeSqm"></label>
-          <label class="f"><span>קומה</span><input class="input" data-k="floor"></label>
+        <div class="cols2">
+          <label class="f"><span>גודל הבית (מ״ר)</span><input class="input" data-k="sizeSqm" inputmode="decimal"></label>
+          <label class="f"><span>גודל המגרש (מ״ר)</span><input class="input" data-k="landSqm" inputmode="decimal"></label>
+          <label class="f"><span>חדרים</span><input class="input" data-k="rooms" inputmode="decimal"></label>
+          <label class="f"><span>קומה / קומות</span><input class="input" data-k="floor"></label>
         </div>
         <div class="meta" id="d-ppm"></div>
       </div>
@@ -651,7 +664,7 @@ function openDrawer(house, imported) {
     ov.querySelectorAll("#d-rate button").forEach((b) => b.classList.toggle("on", Number(b.dataset.r) <= (h.rating || 0)));
     $("#d-fav").innerHTML = h.favorite ? "♥ במועדפים" : "♡ למועדפים";
     $("#d-fav").style.color = h.favorite ? "var(--heart)" : "";
-    $("#d-ppm").textContent = ppm(h) ? `${fmtPrice(ppm(h))} למ״ר` : "";
+    $("#d-ppm").textContent = ppm(h) ? `${fmtPrice(ppm(h))} למ״ר בנוי` : "";
     const ph = (h.ownerPhone || "").trim();
     let wa = ph.replace(/\D/g, "");
     if (!ph.startsWith("+")) { if (wa.startsWith("00")) wa = wa.slice(2); else if (wa.startsWith("0")) wa = "972" + wa.slice(1); }
@@ -665,7 +678,7 @@ function openDrawer(house, imported) {
       ...(h.photos || []).map((n) => ({ kind: "photo", n })),
       ...(h.photoUrls || []).map((u) => ({ kind: "url", n: u })),
     ];
-    g.innerHTML = items.map((it, i) => `<div class="g${it.kind === "url" ? " pending" : ""}" data-i="${i}"><img alt=""><button class="x" aria-label="הסרת תמונה">✕</button></div>`).join("")
+    g.innerHTML = items.map((it, i) => `<div class="g${it.kind === "url" ? " pending" + (picked.has(it.n) ? "" : " off") : ""}" data-i="${i}" ${it.kind === "url" ? `title="לחצו כדי ${picked.has(it.n) ? "לבטל" : "לבחור"}"` : ""}><img alt="">${it.kind === "url" ? `<span class="pick">${picked.has(it.n) ? "✓" : ""}</span>` : ""}<button class="x" aria-label="הסרת תמונה">✕</button></div>`).join("")
       + `<button class="add" id="d-addph">+ הוספת תמונות</button>`;
     $("#d-addph").onclick = () => $("#d-file").click();
     const hero = $("#d-hero");
@@ -674,8 +687,13 @@ function openDrawer(house, imported) {
       const img = box.querySelector("img");
       img.onerror = () => { img.style.visibility = "hidden"; };
       const url = it.kind === "photo" ? await store.photoURL(it.n) : it.n;
-      if (url) { img.src = url; img.onclick = () => lightbox(url); }
-      if (i === 0 && url) {
+      if (url) {
+        img.src = url;
+        img.onclick = it.kind === "url"
+          ? () => { picked.has(it.n) ? picked.delete(it.n) : picked.add(it.n); hero.querySelector("img.h")?.remove(); renderGallery(); }
+          : () => lightbox(url);
+      }
+      if (url && (it.kind === "photo" ? i === 0 : !hero.querySelector("img.h") && picked.has(it.n))) {
         let hi = hero.querySelector("img.h");
         if (!hi) { hi = document.createElement("img"); hi.className = "h"; hi.alt = ""; hi.style.position = "absolute"; hi.style.inset = "0"; hi.onerror = () => hi.remove(); hero.querySelector(".ph-empty").after(hi); }
         hi.src = url;
@@ -705,6 +723,7 @@ function openDrawer(house, imported) {
   document.addEventListener("keydown", escClose);
   $("#d-save").onclick = async () => {
     if (!h.title && !h.address) return toast("קודם הוסיפו שם או כתובת");
+    h.photoUrls = (h.photoUrls || []).filter((u) => picked.has(u));
     $("#d-save").disabled = true;
     try {
       await saveHouse(h);
@@ -723,6 +742,15 @@ function openDrawer(house, imported) {
       try { if (navigator.share) await navigator.share({ title: displayName(h), text }); else { await navigator.clipboard.writeText(text); toast("הפרטים הועתקו, אפשר להדביק בוואטסאפ"); } } catch (e) { /* cancelled */ }
     };
   }
+  const notesBox = $("#d-notes");
+  if (notesBox) notesBox.onchange = () => {
+    withNotes = notesBox.checked;
+    localStorage.setItem("hh.notes", withNotes ? "1" : "0");
+    const ta = ov.querySelector('[data-k="notes"]');
+    if (withNotes && !h.notes) h.notes = imported.description;
+    if (!withNotes && h.notes === imported.description) h.notes = "";
+    ta.value = h.notes || "";
+  };
   refresh(); renderGallery();
   ov.querySelector('[data-k="title"]').focus({ preventScroll: true });
 }
@@ -738,7 +766,7 @@ function summary(h) {
   const lines = [`🏠 ${displayName(h)}`];
   if (fullAddress(h) && fullAddress(h) !== displayName(h)) lines.push(`📍 ${fullAddress(h)}`);
   lines.push(`💰 ${fmtPrice(h.price)}`);
-  const f = [h.rooms && `${h.rooms} חדרים`, h.sizeSqm && `${h.sizeSqm} מ״ר`, h.floor && `קומה ${h.floor}`].filter(Boolean);
+  const f = [h.rooms && `${h.rooms} חדרים`, h.sizeSqm && `${h.sizeSqm} מ״ר בנוי`, h.landSqm && `מגרש ${h.landSqm} מ״ר`, h.floor && `קומה ${h.floor}`].filter(Boolean);
   if (f.length) lines.push(`📐 ${f.join(", ")}`);
   lines.push(`סטטוס: ${statusOf(h.status)[1]}${h.rating ? ", " + "★".repeat(h.rating) : ""}`);
   if (h.ownerName || h.ownerPhone) lines.push(`📞 ${[h.ownerName, h.ownerPhone].filter(Boolean).join(" ")}`);

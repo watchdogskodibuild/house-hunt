@@ -7,7 +7,7 @@
 (function () {
   var doc = document;
   var out = {
-    title: '', price: null, rooms: '', size: '', floor: '', address: '', city: '',
+    title: '', price: null, rooms: '', size: '', land: '', floor: '', address: '', city: '',
     ownerName: '', phone: '', description: '', images: [], found: []
   };
 
@@ -89,6 +89,8 @@
     if (n.price) setIf('price', num(n.price), 'jsonld');
     setIf('rooms', numStr(num(n.numberOfRooms || n.numberOfBedrooms)), 'jsonld');
     if (n.floorSize) setIf('size', numStr(num(n.floorSize.value != null ? n.floorSize.value : n.floorSize)), 'jsonld');
+    var lot = n.lotSize || n.landSize || n.plotSize;
+    if (lot) setIf('land', numStr(num(lot.value != null ? lot.value : lot)), 'jsonld');
     if (n.floorLevel) setIf('floor', txt(n.floorLevel), 'jsonld');
     var addr = n.address || (n.location && n.location.address);
     if (addr) {
@@ -111,7 +113,8 @@
   var KEYS = {
     price: ['price', 'pricevalue', 'askingprice', 'saleprice', 'totalprice'],
     rooms: ['rooms', 'roomscount', 'numberofrooms', 'roomsnumber', 'roomcount'],
-    size: ['squaremeter', 'squaremeters', 'sqm', 'squaremeterbuild', 'builtsquaremeter', 'floorsize', 'area', 'size', 'livingarea'],
+    size: ['squaremeter', 'squaremeters', 'squaremeterbuild', 'builtsquaremeter', 'builtarea', 'livingarea', 'floorsize', 'sqm', 'size', 'area'],
+    land: ['plotsize', 'lotsize', 'landsize', 'squaremeterplot', 'plotsquaremeter', 'plotarea', 'landarea', 'lotarea', 'squaremeterlot', 'totalplotsize', 'gardenarea'],
     floor: ['floor', 'floornumber', 'floorlevel'],
     city: ['city', 'cityname', 'town', 'settlement', 'locality'],
     street: ['street', 'streetname', 'streetaddress'],
@@ -122,10 +125,17 @@
     phone: ['phone', 'phonenumber', 'contactphone', 'mobile', 'telephone', 'phone1'],
     images: ['images', 'imageurls', 'photos', 'pictures', 'media', 'gallery', 'imgurls']
   };
+  // Looks keys up in the order listed, so the most specific name wins. For number fields,
+  // objects that don't hold a number (e.g. an "area" region object) are skipped.
   function pick(obj, list) {
-    for (var k in obj) {
-      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
-      if (list.indexOf(k.toLowerCase()) >= 0) return obj[k];
+    var lower = {};
+    for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k)) lower[k.toLowerCase()] = obj[k];
+    var numeric = list === KEYS.price || list === KEYS.rooms || list === KEYS.size || list === KEYS.land;
+    for (var i = 0; i < list.length; i++) {
+      var v = lower[list[i]];
+      if (v == null || v === '') continue;
+      if (numeric && typeof v === 'object' && v.value == null && num(v) == null) continue;
+      return v;
     }
     return undefined;
   }
@@ -182,6 +192,9 @@
     var sz = deep(o, KEYS.size);
     if (sz && typeof sz === 'object' && sz.value != null) sz = sz.value;
     setIf('size', numStr(num(sz)), 'app');
+    var ld = deep(o, KEYS.land);
+    if (ld && typeof ld === 'object' && ld.value != null) ld = ld.value;
+    setIf('land', numStr(num(ld)), 'app');
     var fl = deep(o, KEYS.floor);
     if (fl != null) setIf('floor', txt(fl) === '0' ? 'קרקע' : txt(fl), 'app');
     if (typeof o.address === 'string') setIf('address', clean(o.address), 'app');
@@ -247,12 +260,48 @@
     /(\d{1,2}(?:\.5)?)\s*(?:rooms?|bedrooms?|beds?)\b/i,
     /(?:rooms?|bedrooms?)\s*:?\s*\n?\s*(\d{1,2}(?:\.5)?)/i,
   ]), 'text');
-  setIf('size', firstMatch([
-    /(\d{2,4})\s*\n?\s*(?:מ["״']ר|מטר|מ"ר|מ׳ר)/,
-    /(?:מ["״']ר|גודל(?: במ["״']ר)?|שטח(?: בנוי)?)\s*:?\s*\n?\s*(\d{2,4})/,
-    /(\d{2,4})\s*(?:sqm|sq\.?\s?m|m²|m2|square met(?:er|re)s?)\b/i,
-    /(?:size|area)\s*:?\s*\n?\s*(\d{2,4})/i,
-  ]), 'text');
+  // Land / plot size first, so it is never mistaken for the house size.
+  var LAND_WORDS = /(?:מגרש|קרקע|חצר|גינה|גן|מרפסת|lot|plot|land|garden|yard|balcony|terrace)/i;
+  var landM2 = firstMatch([
+    /(?:גודל|שטח)\s*(?:ה)?מגרש\s*(?:במ["״']ר)?\s*:?\s*\n?\s*(\d{1,3}(?:,\d{3})+|\d{2,6})/,
+    /מגרש\s*(?:של\s*)?(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:מ["״']ר|מטר)/,
+    /(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:מ["״']ר|מטר)\s*(?:מגרש|קרקע)/,
+    /(?:lot|plot|land)(?:\s*size)?\s*:?\s*\n?\s*(\d{1,3}(?:,\d{3})+|\d{2,6})/i,
+    /(\d{1,3}(?:,\d{3})+|\d{2,6})\s*(?:sqm|sq\.?\s?m|m²|m2)\s*(?:lot|plot|land)/i,
+  ]);
+  if (landM2) setIf('land', landM2.replace(/,/g, ''), 'text');
+  var dunam = flat.match(/(\d+(?:\.\d+)?)\s*דונם/);
+  if (dunam) setIf('land', numStr(parseFloat(dunam[1]) * 1000), 'text');
+  else if (/חצי\s*דונם/.test(flat)) setIf('land', '500', 'text');
+  else if (/רבע\s*דונם/.test(flat)) setIf('land', '250', 'text');
+  else if (/דונם\s*וחצי/.test(flat)) setIf('land', '1500', 'text');
+
+  // House size: labelled values first, then any "NNN מ"ר" that isn't about a plot, garden or balcony.
+  var houseSize = firstMatch([
+    /(?:שטח בנוי|גודל (?:ה)?(?:בית|דירה|נכס)|מ["״']ר בנוי(?:ים)?)\s*:?\s*\n?\s*(\d{2,4})/,
+    /(\d{2,4})\s*מ["״']ר\s*בנוי/,
+    /(?:built|living|house|interior)\s*(?:area|size)\s*:?\s*\n?\s*(\d{2,4})/i,
+  ]);
+  if (!houseSize) {
+    var generic = [
+      /(\d{2,4})\s*\n?\s*(?:מ["״']ר|מטר|מ׳ר)/g,
+      /(?:מ["״']ר|גודל(?: במ["״']ר)?|שטח)\s*:?\s*\n?\s*(\d{2,4})/g,
+      /(\d{2,4})\s*(?:sqm|sq\.?\s?m|m²|m2|square met(?:er|re)s?)\b/gi,
+      /(?:size|area)\s*:?\s*\n?\s*(\d{2,4})/gi,
+    ];
+    for (var gi = 0; gi < generic.length && !houseSize; gi++) {
+      var mm;
+      while ((mm = generic[gi].exec(flat)) !== null) {
+        // Only look at the same line: what the number is about is written next to it.
+        var lineStart = flat.lastIndexOf('\n', mm.index) + 1;
+        var lineEnd = flat.indexOf('\n', mm.index + mm[0].length);
+        if (lineEnd < 0) lineEnd = flat.length;
+        var around = flat.slice(Math.max(lineStart, mm.index - 25), Math.min(lineEnd, mm.index + mm[0].length + 8));
+        if (!LAND_WORDS.test(around)) { houseSize = mm[1]; break; }
+      }
+    }
+  }
+  setIf('size', houseSize, 'text');
   setIf('floor', firstMatch([
     /קומה\s*:?\s*\n?\s*(\d{1,2}(?:\s*מתוך\s*\d{1,2})?|קרקע)/,
     /(\d{1,2})\s*\n\s*קומה/,

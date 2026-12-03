@@ -313,7 +313,8 @@ fun houseSummary(h: House): String = buildString {
     appendLine("💰 ${formatPrice(h.price)}")
     val facts = listOfNotNull(
         h.rooms.takeIf { it.isNotBlank() }?.let { "$it חדרים" },
-        h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" },
+        h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר בנוי" },
+        h.landSqm.takeIf { it.isNotBlank() }?.let { "מגרש $it מ״ר" },
         h.floor.takeIf { it.isNotBlank() }?.let { "קומה $it" },
     )
     if (facts.isNotEmpty()) appendLine("📐 ${facts.joinToString(", ")}")
@@ -339,6 +340,7 @@ fun listSummary(houses: List<House>): String = buildString {
             h.price?.let { formatPrice(it) },
             h.rooms.takeIf { it.isNotBlank() }?.let { "$it חדרים" },
             h.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" },
+            h.landSqm.takeIf { it.isNotBlank() }?.let { "מגרש $it מ״ר" },
             h.status.label,
         )
         appendLine("   " + bits.joinToString(", "))

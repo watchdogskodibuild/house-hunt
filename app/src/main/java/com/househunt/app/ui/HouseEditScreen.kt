@@ -90,6 +90,7 @@ fun HouseEditScreen(
     var price by rememberSaveable { mutableStateOf(original.price?.toString() ?: "") }
     var rooms by rememberSaveable { mutableStateOf(original.rooms) }
     var size by rememberSaveable { mutableStateOf(original.sizeSqm) }
+    var land by rememberSaveable { mutableStateOf(original.landSqm) }
     var floor by rememberSaveable { mutableStateOf(original.floor) }
     var status by rememberSaveable { mutableStateOf(original.status) }
     var rating by rememberSaveable { mutableIntStateOf(original.rating) }
@@ -120,6 +121,7 @@ fun HouseEditScreen(
         price = price.filter { it.isDigit() }.toLongOrNull(),
         rooms = rooms.trim(),
         sizeSqm = size.trim(),
+        landSqm = land.trim(),
         floor = floor.trim(),
         status = status,
         rating = rating,
@@ -161,7 +163,7 @@ fun HouseEditScreen(
         }
     }
 
-    fun applyImport(d: ListingData, overwrite: Boolean, withPhotos: Boolean) {
+    fun applyImport(d: ListingData, overwrite: Boolean, images: List<String>, withNotes: Boolean) {
         fun take(current: String, new: String): String = if (new.isNotBlank() && (overwrite || current.isBlank())) new else current
         title = take(title, d.title)
         address = take(address, d.address)
@@ -169,6 +171,7 @@ fun HouseEditScreen(
         if (d.price != null && (overwrite || price.isBlank())) price = d.price.toString()
         rooms = take(rooms, d.rooms)
         size = take(size, d.size)
+        land = take(land, d.land)
         floor = take(floor, d.floor)
         ownerName = take(ownerName, d.ownerName)
         ownerPhone = take(ownerPhone, d.phone)
@@ -176,10 +179,10 @@ fun HouseEditScreen(
         if (link.isNotBlank() && link !in links.lines().map { it.trim() }) {
             links = (links.lines().map { it.trim() }.filter { it.isNotEmpty() } + link).joinToString("\n")
         }
-        if (d.description.isNotBlank() && !notes.contains(d.description.take(40))) {
+        if (withNotes && d.description.isNotBlank() && !notes.contains(d.description.take(40))) {
             notes = if (notes.isBlank()) d.description else notes.trimEnd() + "\n\n" + d.description
         }
-        if (withPhotos) downloadPhotos(d.images, link)
+        downloadPhotos(images, link)
     }
 
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
@@ -347,9 +350,12 @@ fun HouseEditScreen(
                 supporting = price.toLongOrNull()?.let { formatPrice(it) },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(size, { size = it }, "גודל הבית (מ״ר)", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+                Field(land, { land = it }, "גודל המגרש (מ״ר)", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(rooms, { rooms = it }, "חדרים", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                Field(size, { size = it }, "גודל במ״ר", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
-                Field(floor, { floor = it }, "קומה", Modifier.weight(1f))
+                Field(floor, { floor = it }, "קומה / קומות", Modifier.weight(1f))
             }
 
             SectionLabel("איפה אנחנו עומדים")
@@ -414,9 +420,9 @@ fun HouseEditScreen(
         ImportReviewDialog(
             data = data,
             quickSave = id == null && !dirty,
-            onApply = { overwrite, withPhotos, saveNow ->
+            onApply = { overwrite, images, withNotes, saveNow ->
                 found = null
-                applyImport(data, overwrite, withPhotos)
+                applyImport(data, overwrite, images, withNotes)
                 if (saveNow) saveWhenPhotosDone = true
             },
             onDismiss = { found = null },

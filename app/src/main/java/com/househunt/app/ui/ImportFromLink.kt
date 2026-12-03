@@ -7,11 +7,28 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -65,6 +82,7 @@ data class ListingData(
     val price: Long?,
     val rooms: String,
     val size: String,
+    val land: String,
     val floor: String,
     val address: String,
     val city: String,
@@ -74,7 +92,7 @@ data class ListingData(
     val images: List<String>,
 ) {
     val isEmpty: Boolean
-        get() = price == null && rooms.isBlank() && size.isBlank() && floor.isBlank() && address.isBlank() &&
+        get() = price == null && rooms.isBlank() && size.isBlank() && land.isBlank() && floor.isBlank() && address.isBlank() &&
             city.isBlank() && ownerName.isBlank() && phone.isBlank() && images.isEmpty() && description.isBlank()
 
     companion object {
@@ -89,6 +107,7 @@ data class ListingData(
                 price = if (o.isNull("price")) null else o.optDouble("price", 0.0).toLong().takeIf { it > 0 },
                 rooms = o.optString("rooms").trim(),
                 size = o.optString("size").trim(),
+                land = o.optString("land").trim(),
                 floor = o.optString("floor").trim(),
                 address = o.optString("address").trim(),
                 city = o.optString("city").trim(),
@@ -276,47 +295,157 @@ private fun Spacer4() {
     androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
 }
 
+// ---------- Thumbnails straight from the listing site ----------
+
+private object RemoteThumbs {
+    val cache = android.util.LruCache<String, Bitmap>(24 * 1024 * 1024)
+}
+
+private fun loadRemoteThumb(url: String, referer: String?): Bitmap? = runCatching {
+    val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+        connectTimeout = 10_000
+        readTimeout = 15_000
+        instanceFollowRedirects = true
+        setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36")
+        if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
+    }
+    try {
+        if (conn.responseCode !in 200..299) return@runCatching null
+        val bytes = conn.inputStream.use { it.readBytes() }
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 320 && bounds.outHeight / (sample * 2) >= 320) sample *= 2
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+    } finally {
+        conn.disconnect()
+    }
+}.getOrNull()
+
+@Composable
+private fun RemoteThumb(url: String, referer: String?, selected: Boolean, index: Int, onClick: () -> Unit) {
+    val bitmap by produceState<Bitmap?>(RemoteThumbs.cache.get(url), url) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) { loadRemoteThumb(url, referer)?.also { RemoteThumbs.cache.put(url, it) } }
+        }
+    }
+    Box(
+        Modifier
+            .size(104.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(if (selected) 3.dp else 0.dp, if (selected) Palette.Ink else Color.Transparent, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
+    ) {
+        val b = bitmap
+        if (b != null) {
+            Image(b.asImageBitmap(), contentDescription = "תמונה ${index + 1}", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Text("${index + 1}", Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!selected && b != null) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.45f)))
+        Box(
+            Modifier
+                .align(Alignment.TopStart)
+                .padding(6.dp)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (selected) Palette.Ink else Color.White.copy(alpha = 0.9f))
+                .border(1.5.dp, if (selected) Palette.Ink else Palette.Muted, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+        }
+    }
+}
+
 /** Shows what was found and lets the user choose how to apply it. */
 @Composable
 fun ImportReviewDialog(
     data: ListingData,
     quickSave: Boolean,
-    onApply: (overwrite: Boolean, downloadPhotos: Boolean, saveNow: Boolean) -> Unit,
+    onApply: (overwrite: Boolean, images: List<String>, withNotes: Boolean, saveNow: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("import", android.content.Context.MODE_PRIVATE) }
     var overwrite by remember { mutableStateOf(false) }
-    var photos by remember { mutableStateOf(true) }
+    // Remember whether the user wants listing descriptions in their notes.
+    var withNotes by remember { mutableStateOf(prefs.getBoolean("notes", true)) }
+    // Start with just the main photo; tap others to add them.
+    val selected = remember { mutableStateListOf<String>().apply { data.images.firstOrNull()?.let { add(it) } } }
     val rows = listOf(
         "שם" to data.title,
         "מחיר" to (data.price?.let { formatPrice(it) } ?: ""),
         "חדרים" to data.rooms,
-        "גודל" to data.size.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(),
+        "גודל הבית" to data.size.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(),
+        "גודל המגרש" to data.land.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(),
         "קומה" to data.floor,
         "כתובת" to data.address,
         "עיר" to data.city,
         "איש קשר" to data.ownerName,
         "טלפון" to data.phone,
-        "תיאור" to data.description.take(140).let { if (data.description.length > 140) "$it…" else it },
     ).filter { it.second.isNotBlank() }
+
+    fun apply(save: Boolean) {
+        prefs.edit().putBoolean("notes", withNotes).apply()
+        // Keep the listing's order for the chosen photos.
+        onApply(overwrite, data.images.filter { it in selected }, withNotes, save)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("מה מצאנו בעמוד") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { (label, value) ->
                     Row {
                         Text("$label: ", fontWeight = FontWeight.SemiBold)
                         Text(value)
                     }
                 }
+
                 if (data.images.isNotEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+                        Text(
+                            "תמונות: נבחרו ${selected.size} מתוך ${data.images.size}",
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selected.size < data.images.size) {
+                            TextButton(onClick = { selected.clear(); selected.addAll(data.images) }) { Text("הכול") }
+                        } else {
+                            TextButton(onClick = { selected.clear() }) { Text("ניקוי") }
+                        }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        itemsIndexed(data.images) { i, url ->
+                            val on = url in selected
+                            RemoteThumb(url, data.url, on, i) { if (on) selected.remove(url) else selected.add(url) }
+                        }
+                    }
+                    Text(
+                        "לחצו על תמונה כדי לבחור או לבטל אותה.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (data.description.isNotBlank()) {
                     Row(
-                        Modifier.fillMaxWidth().clickable { photos = !photos },
+                        Modifier.fillMaxWidth().clickable { withNotes = !withNotes },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Checkbox(checked = photos, onCheckedChange = { photos = it })
-                        Text("להוריד ${data.images.size} תמונות")
+                        Checkbox(checked = withNotes, onCheckedChange = { withNotes = it })
+                        Column {
+                            Text("להעתיק את תיאור המודעה להערות")
+                            Text(
+                                data.description.take(90) + if (data.description.length > 90) "…" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                            )
+                        }
                     }
                 }
                 if (!quickSave) {
@@ -337,14 +466,14 @@ fun ImportReviewDialog(
         },
         confirmButton = {
             if (quickSave) {
-                Button(onClick = { onApply(overwrite, photos, true) }) { Text("הוספה לרשימה") }
+                Button(onClick = { apply(true) }) { Text("הוספה לרשימה") }
             } else {
-                TextButton(onClick = { onApply(overwrite, photos, false) }) { Text("מילוי") }
+                TextButton(onClick = { apply(false) }) { Text("מילוי") }
             }
         },
         dismissButton = {
             if (quickSave) {
-                TextButton(onClick = { onApply(overwrite, photos, false) }) { Text("מילוי ועריכה") }
+                TextButton(onClick = { apply(false) }) { Text("מילוי ועריכה") }
             } else {
                 TextButton(onClick = onDismiss) { Text("ביטול") }
             }

@@ -25,6 +25,7 @@ data class House(
     val price: Long? = null,
     val rooms: String = "",
     val sizeSqm: String = "",
+    val landSqm: String = "",
     val floor: String = "",
     val status: HouseStatus = HouseStatus.INTERESTED,
     val rating: Int = 0,
@@ -54,6 +55,7 @@ data class House(
         if (price != null) put("price", price)
         put("rooms", rooms)
         put("sizeSqm", sizeSqm)
+        put("landSqm", landSqm)
         put("floor", floor)
         put("status", status.name)
         put("rating", rating)
@@ -78,6 +80,7 @@ data class House(
         "price" to price,
         "rooms" to rooms,
         "sizeSqm" to sizeSqm,
+        "landSqm" to landSqm,
         "floor" to floor,
         "status" to status.name,
         "rating" to rating,
@@ -103,6 +106,7 @@ data class House(
             price = if (o.has("price") && !o.isNull("price")) o.optLong("price") else null,
             rooms = o.optString("rooms"),
             sizeSqm = o.optString("sizeSqm"),
+            landSqm = o.optString("landSqm"),
             floor = o.optString("floor"),
             status = HouseStatus.parse(o.optString("status")),
             rating = o.optInt("rating", 0).coerceIn(0, 5),
@@ -130,6 +134,7 @@ data class House(
                 price = long("price"),
                 rooms = str("rooms"),
                 sizeSqm = str("sizeSqm"),
+                landSqm = str("landSqm"),
                 floor = str("floor"),
                 status = HouseStatus.parse(m["status"] as? String),
                 rating = (long("rating") ?: 0L).toInt().coerceIn(0, 5),

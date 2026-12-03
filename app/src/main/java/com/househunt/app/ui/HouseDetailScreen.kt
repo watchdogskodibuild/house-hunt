@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -140,15 +141,20 @@ fun HouseDetailScreen(
                     }
 
                     // Facts
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FactTile(Icons.Filled.Bed, house.rooms, "חדרים", Modifier.weight(1f))
-                        FactTile(Icons.Filled.SquareFoot, house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(), "גודל", Modifier.weight(1f))
-                        FactTile(Icons.Filled.Stairs, house.floor, "קומה", Modifier.weight(1f))
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FactTile(Icons.Filled.SquareFoot, house.sizeSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(), "גודל הבית", Modifier.weight(1f))
+                            FactTile(Icons.Filled.Landscape, house.landSqm.takeIf { it.isNotBlank() }?.let { "$it מ״ר" }.orEmpty(), "גודל המגרש", Modifier.weight(1f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            FactTile(Icons.Filled.Bed, house.rooms, "חדרים", Modifier.weight(1f))
+                            FactTile(Icons.Filled.Stairs, house.floor, "קומה", Modifier.weight(1f))
+                        }
                     }
                     val size = house.sizeSqm.toDoubleOrNull()
                     if (house.price != null && size != null && size > 0) {
                         Text(
-                            "${formatPrice((house.price / size).toLong())} למ״ר",
+                            "${formatPrice((house.price / size).toLong())} למ״ר בנוי",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.offset(y = (-8).dp),

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Place
@@ -486,11 +487,12 @@ private fun HouseCard(
                         )
                     }
                 }
-                if (house.rooms.isNotBlank() || house.sizeSqm.isNotBlank() || house.floor.isNotBlank()) {
+                if (house.rooms.isNotBlank() || house.sizeSqm.isNotBlank() || house.landSqm.isNotBlank() || house.floor.isNotBlank()) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (house.rooms.isNotBlank()) Fact(Icons.Filled.Bed, "${house.rooms} חד׳")
                         if (house.sizeSqm.isNotBlank()) Fact(Icons.Filled.SquareFoot, "${house.sizeSqm} מ״ר")
+                        if (house.landSqm.isNotBlank()) Fact(Icons.Filled.Landscape, "מגרש ${house.landSqm}")
                         if (house.floor.isNotBlank()) Fact(Icons.Filled.Stairs, "קומה ${house.floor}")
                     }
                 }
