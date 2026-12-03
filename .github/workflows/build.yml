@@ -38,6 +38,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}" HouseHunt.apk \
-            --title "House Hunt 1.0.${{ github.run_number }}" \
+            --title "House Hunt 1.1.${{ github.run_number }}" \
             --notes "Download HouseHunt.apk on your phone and open it to install." \
             --latest

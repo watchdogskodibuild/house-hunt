@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "6262914307",
+    "project_id": "house-hunt-2321c",
+    "storage_bucket": "house-hunt-2321c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:6262914307:android:ec3c913e6fd02123557d36",
+        "android_client_info": {
+          "package_name": "com.househunt.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBzWT9QYfljpyRmBR0If9kFx5QYCclV2p4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
