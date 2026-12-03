@@ -109,7 +109,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "רשימה אחת משותפת עם בן או בת הזוג. דירות, תמונות, דירוגים והערות מתעדכנים בשני הטלפונים.",
+                "רשימה אחת משותפת עם בן או בת הזוג. בתים, תמונות, דירוגים והערות מתעדכנים בשני הטלפונים.",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -138,7 +138,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                 state.status == SyncStatus.NOT_CONFIGURED -> Card {
                     Text("השיתוף כמעט מוכן", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "בגרסה הזאת שירות השיתוף עוד לא מחובר. העדכון הבא יפעיל אותו. בינתיים הדירות שמורות בטלפון.",
+                        "בגרסה הזאת שירות השיתוף עוד לא מחובר. העדכון הבא יפעיל אותו. בינתיים הבתים שמורים בטלפון.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -148,7 +148,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                     Card {
                         Text("פתיחת חיפוש משותף", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "הדירות שכבר שמורות יעברו לחיפוש המשותף, ותקבלו קוד לשלוח לבן או בת הזוג.",
+                            "הבתים שכבר שמורים יעברו לחיפוש המשותף, ותקבלו קוד לשלוח לבן או בת הזוג.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Button(
@@ -171,7 +171,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
                     Card {
                         Text("הצטרפות לחיפוש של בן או בת הזוג", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "הקלידו את הקוד שקיבלתם. דירות שכבר שמורות בטלפון יתווספו לחיפוש המשותף.",
+                            "הקלידו את הקוד שקיבלתם. בתים שכבר שמורים בטלפון יתווספו לחיפוש המשותף.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         OutlinedTextField(
@@ -217,7 +217,7 @@ fun HuntScreen(vm: HouseViewModel, initialCode: String?, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmLeave = false },
             title = { Text("לצאת מהחיפוש המשותף?") },
-            text = { Text("הטלפון יפסיק לסנכרן. הדירות שכבר כאן יישארו, והרשימה המשותפת תישאר אצל בן או בת הזוג.") },
+            text = { Text("הטלפון יפסיק לסנכרן. הבתים שכבר כאן יישארו, והרשימה המשותפת תישאר אצל בן או בת הזוג.") },
             confirmButton = {
                 TextButton(onClick = { confirmLeave = false; vm.sync.leaveHunt() }) {
                     Text("יציאה", color = MaterialTheme.colorScheme.error)
@@ -274,7 +274,7 @@ private fun InHunt(state: SyncState, me: String, context: Context, onLeave: () -
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(
-                onClick = { context.shareText("הצטרפות לציד הדירות שלנו", inviteText(code)) },
+                onClick = { context.shareText("הצטרפות לציד הבתים שלנו", inviteText(code)) },
                 colors = ButtonDefaults.buttonColors(containerColor = Palette.Ink, contentColor = Color.White),
                 modifier = Modifier.weight(1f).height(48.dp),
             ) {
@@ -297,7 +297,7 @@ private fun InHunt(state: SyncState, me: String, context: Context, onLeave: () -
 }
 
 fun inviteText(code: String) = buildString {
-    appendLine("בואו לחפש איתי דירה באפליקציית ציד דירות 🏠")
+    appendLine("בואו לחפש איתי בית באפליקציית House Hunt 🏠")
     appendLine("קוד: $code")
     appendLine()
     appendLine("1. התקנת האפליקציה: $APK_LINK")
@@ -307,7 +307,7 @@ fun inviteText(code: String) = buildString {
 
 private fun copy(context: Context, text: String) {
     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("קוד ציד דירות", text))
+    cm.setPrimaryClip(ClipData.newPlainText("קוד House Hunt", text))
     Toast.makeText(context, "הקוד הועתק", Toast.LENGTH_SHORT).show()
 }
 

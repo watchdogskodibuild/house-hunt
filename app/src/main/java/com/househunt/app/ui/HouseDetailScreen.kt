@@ -98,7 +98,7 @@ fun HouseDetailScreen(
     if (house == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("הדירה הזאת נמחקה.", style = MaterialTheme.typography.titleMedium)
+                Text("הבית הזה נמחק.", style = MaterialTheme.typography.titleMedium)
                 TextButton(onClick = onBack) { Text("חזרה לרשימה") }
             }
         }
@@ -279,7 +279,7 @@ fun HouseDetailScreen(
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text("מחיקת הדירה", color = MaterialTheme.colorScheme.error) },
+                        text = { Text("מחיקת הבית", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
                         onClick = { moreMenu = false; confirmDelete = true },
                     )
@@ -291,10 +291,10 @@ fun HouseDetailScreen(
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("למחוק את הדירה?") },
+            title = { Text("למחוק את הבית?") },
             text = {
                 Text(
-                    "״${house.displayName}״ ו־${house.photos.size} התמונות שלה יימחקו" +
+                    "״${house.displayName}״ ו־${house.photos.size} התמונות שלו יימחקו" +
                         (if (vm.syncState.value.code != null) " אצל כל המשתתפים בחיפוש" else "") + ". אי אפשר לבטל את זה.",
                 )
             },
@@ -317,9 +317,9 @@ fun HouseDetailScreen(
 
 private fun historyLine(h: House): String {
     val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
-    val added = "נוספה ${df.format(Date(h.createdAt))}" + if (h.addedBy.isNotBlank()) " על ידי ${h.addedBy}" else ""
+    val added = "נוסף ${df.format(Date(h.createdAt))}" + if (h.addedBy.isNotBlank()) " על ידי ${h.addedBy}" else ""
     val edited = if (h.updatedAt - h.createdAt > 60_000) {
-        ". נערכה לאחרונה ${df.format(Date(h.updatedAt))}" + if (h.updatedBy.isNotBlank()) " על ידי ${h.updatedBy}" else ""
+        ". נערך לאחרונה ${df.format(Date(h.updatedAt))}" + if (h.updatedBy.isNotBlank()) " על ידי ${h.updatedBy}" else ""
     } else {
         ""
     }

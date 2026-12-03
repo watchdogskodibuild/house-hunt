@@ -41,7 +41,7 @@ data class House(
 ) {
     /** Name to show in lists: the title, else the address, else a placeholder. */
     val displayName: String
-        get() = title.ifBlank { address.ifBlank { "דירה ללא שם" } }
+        get() = title.ifBlank { address.ifBlank { "בית ללא שם" } }
 
     val fullAddress: String
         get() = listOf(address, city).filter { it.isNotBlank() }.joinToString(", ")

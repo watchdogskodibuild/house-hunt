@@ -1,6 +1,10 @@
 package com.househunt.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.res.painterResource
+import com.househunt.app.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -135,7 +139,7 @@ fun HouseListScreen(
                 containerColor = Palette.Ink,
                 contentColor = Color.White,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("הוספת דירה", fontWeight = FontWeight.SemiBold) },
+                text = { Text("הוספת בית", fontWeight = FontWeight.SemiBold) },
             )
         },
     ) { inner ->
@@ -148,8 +152,20 @@ fun HouseListScreen(
             item {
                 Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // The Halloween "hunt" mark, same artwork as the launcher icon.
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF24123A)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Image(
+                                painterResource(R.drawable.ic_launcher_foreground),
+                                contentDescription = null,
+                                modifier = Modifier.requiredSize(70.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("ציד דירות", style = MaterialTheme.typography.headlineLarge)
+                            Text("House Hunt", style = MaterialTheme.typography.headlineLarge)
                             Text(
                                 huntLine(houses.size, sync.status, sync.members, vm.userName),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -166,7 +182,7 @@ fun HouseListScreen(
                                     enabled = shown.isNotEmpty(),
                                     onClick = {
                                         moreMenu = false
-                                        context.shareText("ציד הדירות שלנו", listSummary(shown))
+                                        context.shareText("ציד הבתים שלנו", listSummary(shown))
                                     },
                                 )
                                 DropdownMenuItem(
@@ -244,9 +260,9 @@ fun HouseListScreen(
 
 private fun huntLine(count: Int, status: SyncStatus, members: List<String>, me: String): String {
     val houses = when (count) {
-        0 -> "עדיין אין דירות"
-        1 -> "דירה אחת"
-        else -> "$count דירות"
+        0 -> "עדיין אין בתים"
+        1 -> "בית אחד"
+        else -> "$count בתים"
     }
     val others = members.filter { it != me }
     val inHunt = status == SyncStatus.SYNCED || status == SyncStatus.OFFLINE || status == SyncStatus.CONNECTING
@@ -366,18 +382,18 @@ private fun EmptyState(hasAny: Boolean, loaded: Boolean, onAdd: () -> Unit) {
             Icon(Icons.Filled.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(48.dp))
         }
         Spacer(Modifier.height(20.dp))
-        Text(if (hasAny) "לא נמצאו דירות" else "מתחילים את הרשימה", style = MaterialTheme.typography.headlineSmall)
+        Text(if (hasAny) "לא נמצאו בתים" else "מתחילים את הרשימה", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         Text(
             if (hasAny) "נסו חיפוש או סינון אחר."
-            else "הוסיפו דירה שמעניינת אתכם, או שתפו מודעה מיד2 או ממדלן ישירות לציד דירות.",
+            else "הוסיפו בית שמעניין אתכם, או שתפו מודעה מיד2 או ממדלן ישירות ל־House Hunt.",
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!hasAny) {
             Spacer(Modifier.height(20.dp))
             Surface(onClick = onAdd, shape = RoundedCornerShape(50), color = Palette.Ink, contentColor = Color.White) {
-                Text("הוספת הדירה הראשונה", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontWeight = FontWeight.SemiBold)
+                Text("הוספת הבית הראשון", Modifier.padding(horizontal = 20.dp, vertical = 12.dp), fontWeight = FontWeight.SemiBold)
             }
         }
     }

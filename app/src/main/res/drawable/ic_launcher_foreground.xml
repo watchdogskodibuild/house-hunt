@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Halloween "hunt" mark: haunted house, full moon, bat and jack-o'-lantern. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- House -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M54,30 L30,51 L36,51 L36,77 L72,77 L72,51 L78,51 Z" />
-    <!-- Door -->
-    <path
-        android:fillColor="#FF1F6E5C"
-        android:pathData="M49,62 L59,62 L59,77 L49,77 Z" />
-    <!-- Window -->
-    <path
-        android:fillColor="#FFFFC857"
-        android:pathData="M41,56 L46,56 L46,61 L41,61 Z M62,56 L67,56 L67,61 L62,61 Z" />
+    <path android:fillColor="#FF3B1F58" android:pathData="M24,54 a30,30 0 1,0 60,0 a30,30 0 1,0 -60,0 Z" />
+    <path android:fillColor="#FFFF8A1F" android:pathData="M52,38 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 Z" />
+    <path android:fillColor="#FFE67414" android:pathData="M57.8,34 a2.2,2.2 0 1,0 4.4,0 a2.2,2.2 0 1,0 -4.4,0 ZM68.4,42 a1.6,1.6 0 1,0 3.2,0 a1.6,1.6 0 1,0 -3.2,0 Z" />
+    <path android:fillColor="#FF120A1C" android:pathData="M30,84 Q54,74 80,84 L80,90 L30,90 Z" />
+    <path android:fillColor="#FF120A1C" android:pathData="M33,80 L33,40 L32,40 L38.5,22 L45,40 L44,40 L44,80 Z" />
+    <path android:fillColor="#FF120A1C" android:pathData="M42,80 L42,54 L37.5,54 L57,37 L77,55 L72,55 L72,80 Z" />
+    <path android:fillColor="#FF120A1C" android:pathData="M64,46 L64,39 L68,39 L68,50 Z" />
+    <path android:fillColor="#FFFFC43D" android:pathData="M36.1,47 a2.4,2.4 0 1,0 4.8,0 a2.4,2.4 0 1,0 -4.8,0 Z" />
+    <path android:fillColor="#FFFFC43D" android:pathData="M47,59 h5 v5 h-5 Z M62,59 h5 v5 h-5 Z" />
+    <path android:fillColor="#FFC2571A" android:pathData="M54.5,80 L54.5,71 a3,3 0 0,1 6,0 L60.5,80 Z" />
+    <path android:fillColor="#FF120A1C" android:pathData="M46,27 q3,-4 5,0 q1.5,-2 2.5,0 q1,-2 2.5,0 q2,-4 5,0 q-3,0 -4,3 q-1.5,-1.5 -3.5,0 q-2,-1.5 -3.5,0 q-1,-3 -4,-3 Z" />
+    <path android:fillColor="#FFFF8A1F" android:pathData="M67,79 a6,4.6 0 1,0 12,0 a6,4.6 0 1,0 -12,0 Z" />
+    <path android:fillColor="#FF3D6B3A" android:pathData="M72.3,74.6 l0.6,-2.6 l1.4,0.3 l-0.6,2.4 Z" />
+    <path android:fillColor="#FF120A1C" android:pathData="M70.2,78 l1.4,-1.6 l1.4,1.6 Z M74.4,78 l1.4,-1.6 l1.4,1.6 Z M70.6,80.4 q2.4,1.6 4.8,0 l-0.6,1 q-1.8,0.8 -3.6,0 Z" />
 </vector>

@@ -229,7 +229,7 @@ fun HouseEditScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (id == null) "דירה חדשה" else "עריכת דירה") },
+                title = { Text(if (id == null) "בית חדש" else "עריכת בית") },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = {
                     IconButton(onClick = { if (dirty) confirmDiscard = true else onDone() }) {
@@ -336,7 +336,7 @@ fun HouseEditScreen(
 
             // ---- Basics ----
             SectionLabel("הפרטים")
-            Field(title, { title = it }, "שם (למשל ״4 חדרים מוארת ברמת גן״)", caps = KeyboardCapitalization.Sentences)
+            Field(title, { title = it }, "שם (למשל ״בית 4 חדרים ברמת גן״)", caps = KeyboardCapitalization.Sentences)
             Field(address, { address = it }, "רחוב ומספר", caps = KeyboardCapitalization.Words)
             Field(city, { city = it }, "עיר / שכונה", caps = KeyboardCapitalization.Words)
             Field(

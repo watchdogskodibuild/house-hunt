@@ -304,7 +304,7 @@ fun Context.shareHouse(house: House, vm: HouseViewModel, withPhotos: Boolean) {
         }
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    launch(Intent.createChooser(send, "שיתוף דירה"), "אין אפליקציה לשיתוף")
+    launch(Intent.createChooser(send, "שיתוף בית"), "אין אפליקציה לשיתוף")
 }
 
 fun houseSummary(h: House): String = buildString {
@@ -329,7 +329,7 @@ fun houseSummary(h: House): String = buildString {
 }.trim()
 
 fun listSummary(houses: List<House>): String = buildString {
-    appendLine("ציד הדירות שלנו: ${if (houses.size == 1) "דירה אחת" else "${houses.size} דירות"}")
+    appendLine("ציד הבתים שלנו: ${if (houses.size == 1) "בית אחד" else "${houses.size} בתים"}")
     houses.forEachIndexed { i, h ->
         appendLine()
         append("${i + 1}. ${h.displayName}")
