@@ -1,6 +1,10 @@
 package com.househunt.app
 
 import android.app.Application
+import android.location.Geocoder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Locale
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebSettings
@@ -38,6 +42,38 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
             loaded = true
             sync.start()
         }
+        // Find map positions for houses whose address is new or changed.
+        viewModelScope.launch {
+            houses.collect { list -> locateMissing(list) }
+        }
+    }
+
+    private val geoTried = mutableSetOf<String>()
+    private var locating = false
+
+    private suspend fun locateMissing(list: List<House>) {
+        if (locating || !Geocoder.isPresent()) return
+        locating = true
+        try {
+            for (h in list) {
+                val key = h.fullAddress
+                if (key.isBlank() || key == h.geoKey || !geoTried.add("${h.id}|$key")) continue
+                val point = geocode(key) ?: continue
+                repo.setLocation(h.id, point.first, point.second, key)?.let { sync.pushLocation(it) }
+            }
+        } finally {
+            locating = false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private suspend fun geocode(address: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val geocoder = Geocoder(getApplication(), Locale("iw", "IL"))
+            val hit = geocoder.getFromLocationName("$address, ישראל", 1)?.firstOrNull()
+                ?: geocoder.getFromLocationName(address, 1)?.firstOrNull()
+            hit?.let { it.latitude to it.longitude }
+        }.getOrNull()
     }
 
     fun updateUserName(name: String) {

@@ -39,6 +39,10 @@ data class House(
     val updatedAt: Long = System.currentTimeMillis(),
     val addedBy: String = "",
     val updatedBy: String = "",
+    /** Map position found from the address; geoKey is the address it was found for. */
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val geoKey: String = "",
 ) {
     /** Name to show in lists: the title, else the address, else a placeholder. */
     val displayName: String
@@ -69,6 +73,11 @@ data class House(
         put("updatedAt", updatedAt)
         put("addedBy", addedBy)
         put("updatedBy", updatedBy)
+        if (lat != null && lng != null) {
+            put("lat", lat)
+            put("lng", lng)
+        }
+        put("geoKey", geoKey)
     }
 
     /** Shape stored in the shared (synced) hunt. */
@@ -94,6 +103,9 @@ data class House(
         "updatedAt" to updatedAt,
         "addedBy" to addedBy,
         "updatedBy" to updatedBy,
+        "lat" to lat,
+        "lng" to lng,
+        "geoKey" to geoKey,
         "deleted" to false,
     )
 
@@ -120,6 +132,9 @@ data class House(
             updatedAt = o.optLong("updatedAt", System.currentTimeMillis()),
             addedBy = o.optString("addedBy"),
             updatedBy = o.optString("updatedBy"),
+            lat = if (o.has("lat") && !o.isNull("lat")) o.optDouble("lat") else null,
+            lng = if (o.has("lng") && !o.isNull("lng")) o.optDouble("lng") else null,
+            geoKey = o.optString("geoKey"),
         )
 
         fun fromMap(id: String, m: Map<String, Any?>): House {
@@ -148,6 +163,9 @@ data class House(
                 updatedAt = long("updatedAt") ?: 0L,
                 addedBy = str("addedBy"),
                 updatedBy = str("updatedBy"),
+                lat = (m["lat"] as? Number)?.toDouble(),
+                lng = (m["lng"] as? Number)?.toDouble(),
+                geoKey = str("geoKey"),
             )
         }
 

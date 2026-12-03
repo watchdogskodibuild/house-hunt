@@ -110,6 +110,20 @@ class HouseRepository(private val context: Context) {
         removedPhotos.forEach { File(photoDir, it).delete() }
     }
 
+    /** Stores where a house is on the map. Not an edit: who/when edited stays the same. */
+    suspend fun setLocation(id: String, lat: Double?, lng: Double?, key: String): House? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val old = _houses.value.firstOrNull { it.id == id }
+            if (old == null) {
+                null
+            } else {
+                val updated = old.copy(lat = lat, lng = lng, geoKey = key)
+                write(updated, emptyList())
+                updated
+            }
+        }
+    }
+
     suspend fun delete(id: String, fromRemote: Boolean = false) {
         val removed = withContext(Dispatchers.IO) {
             mutex.withLock {

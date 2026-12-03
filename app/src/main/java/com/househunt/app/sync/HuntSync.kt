@@ -225,6 +225,9 @@ class HuntSync(
             when {
                 local == null || remote.updatedAt > local.updatedAt -> repo.applyRemote(remote)
                 local.updatedAt > remote.updatedAt -> scope.launch { pushHouse(code, local, emptyList()) }
+                // Same edit, but the other side found the map position: take it.
+                remote.geoKey.isNotBlank() && (remote.geoKey != local.geoKey || remote.lat != local.lat || remote.lng != local.lng) ->
+                    repo.applyRemote(local.copy(lat = remote.lat, lng = remote.lng, geoKey = remote.geoKey))
             }
             // Houses added from the PC dashboard carry photo links; one phone downloads them.
             val pending = (doc.get("photoUrls") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
@@ -341,6 +344,14 @@ class HuntSync(
         } catch (e: Exception) {
             Log.w(TAG, "delete failed", e)
         }
+    }
+
+    /** Shares a found map position without counting it as an edit. */
+    fun pushLocation(house: House) {
+        val code = savedCode() ?: return
+        val db = db ?: return
+        db.collection("hunts").document(code).collection("houses").document(house.id)
+            .set(mapOf("lat" to house.lat, "lng" to house.lng, "geoKey" to house.geoKey), SetOptions.merge())
     }
 
     private fun isUploaded(name: String) = prefs.getStringSet("uploaded", emptySet())!!.contains(name)

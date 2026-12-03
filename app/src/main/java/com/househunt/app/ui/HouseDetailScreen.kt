@@ -28,11 +28,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bed
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Place
@@ -128,7 +129,7 @@ fun HouseDetailScreen(
                         Text(house.displayName, style = MaterialTheme.typography.headlineMedium)
                         if (house.fullAddress.isNotBlank()) {
                             Row(
-                                Modifier.clip(RoundedCornerShape(8.dp)).clickable { context.openMap(house.fullAddress) }.padding(vertical = 2.dp),
+                                Modifier.clip(RoundedCornerShape(8.dp)).clickable { context.openGoogleMaps(house) }.padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(Icons.Filled.Place, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
@@ -159,6 +160,29 @@ fun HouseDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.offset(y = (-8).dp),
                         )
+                    }
+
+                    // Location: small map + navigation
+                    Section("מיקום") {
+                        if (house.lat != null && house.lng != null) {
+                            Box(Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp))) {
+                                HousesMap(listOf(house), Modifier.fillMaxSize(), interactive = false)
+                                // Tap the map to open it full size in Google Maps.
+                                Box(Modifier.fillMaxSize().clickable { context.openGoogleMaps(house) })
+                            }
+                        } else {
+                            Text(
+                                if (house.fullAddress.isBlank()) "הוסיפו כתובת כדי לראות את הבית על המפה."
+                                else "מחפשים את המיקום לפי הכתובת…",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (house.fullAddress.isNotBlank()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ContactButton("Google Maps", Icons.Filled.Map, Color(0xFF3D5A73), Modifier.weight(1f)) { context.openGoogleMaps(house) }
+                                ContactButton("Waze", Icons.Filled.Navigation, Color(0xFF1F7A8C), Modifier.weight(1f)) { context.openWaze(house) }
+                            }
+                        }
                     }
 
                     // Status + rating, editable in place
@@ -200,8 +224,8 @@ fun HouseDetailScreen(
                             if (house.ownerPhone.isNotBlank()) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     ContactButton("חיוג", Icons.Filled.Call, Palette.Ink, Modifier.weight(1f)) { context.dial(house.ownerPhone) }
-                                    ContactButton("וואטסאפ", Icons.Filled.Chat, Color(0xFF1C8C4E), Modifier.weight(1f)) { context.whatsapp(house.ownerPhone) }
-                                    ContactButton("הודעה", Icons.AutoMirrored.Filled.Message, Color(0xFF3D5A73), Modifier.weight(1f)) { context.sms(house.ownerPhone) }
+                                    ContactButton("וואטסאפ", Icons.Filled.Forum, Color(0xFF1C8C4E), Modifier.weight(1f)) { context.whatsapp(house.ownerPhone) }
+                                    ContactButton("הודעה", Icons.Filled.Sms, Color(0xFF3D5A73), Modifier.weight(1f)) { context.sms(house.ownerPhone) }
                                 }
                             }
                         }
@@ -281,7 +305,7 @@ fun HouseDetailScreen(
                         DropdownMenuItem(
                             text = { Text("פתיחה במפות") },
                             leadingIcon = { Icon(Icons.Filled.Map, contentDescription = null) },
-                            onClick = { moreMenu = false; context.openMap(house.fullAddress) },
+                            onClick = { moreMenu = false; context.openGoogleMaps(house) },
                         )
                     }
                     DropdownMenuItem(

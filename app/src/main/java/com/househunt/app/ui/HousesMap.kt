@@ -1,0 +1,160 @@
+package com.househunt.app.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
+import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.househunt.app.data.House
+import com.househunt.app.data.HouseStatus
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import java.io.File
+
+/** Remembers which set of houses the map was last fitted to, so it only re-zooms when that changes. */
+private class FitState { var key: String? = null }
+
+/**
+ * A free OpenStreetMap map showing houses as price pins. Tapping a pin calls [onOpen].
+ * With a single house it zooms in on it.
+ */
+@Composable
+fun HousesMap(
+    houses: List<House>,
+    modifier: Modifier = Modifier,
+    interactive: Boolean = true,
+    onOpen: (String) -> Unit = {},
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val fit = remember { FitState() }
+    val mapView = remember {
+        Configuration.getInstance().apply {
+            userAgentValue = context.packageName
+            osmdroidBasePath = File(context.cacheDir, "osmdroid")
+            osmdroidTileCache = File(context.cacheDir, "osmdroid/tiles")
+        }
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+            isTilesScaledToDpi = true
+            minZoomLevel = 6.0
+            controller.setZoom(8.0)
+            controller.setCenter(GeoPoint(31.95, 34.85)) // central Israel
+        }
+    }
+
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        mapView.onResume()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onDetach()
+        }
+    }
+
+    AndroidView(
+        factory = { mapView },
+        modifier = modifier,
+        update = { mv ->
+            mv.setOnTouchListener(if (interactive) null else View.OnTouchListener { _, _ -> true })
+            mv.overlays.clear()
+            val located = houses.filter { it.lat != null && it.lng != null }
+            located.forEach { h ->
+                mv.overlays.add(
+                    Marker(mv).apply {
+                        position = GeoPoint(h.lat!!, h.lng!!)
+                        icon = BitmapDrawable(mv.resources, pinBitmap(mv.context, h))
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        title = h.displayName
+                        setOnMarkerClickListener { _, _ ->
+                            onOpen(h.id)
+                            true
+                        }
+                    },
+                )
+            }
+            val key = located.joinToString { "${it.id}:${it.lat}:${it.lng}" }
+            if (key != fit.key) {
+                fit.key = key
+                mv.post {
+                    when {
+                        located.size == 1 -> {
+                            mv.controller.setZoom(16.0)
+                            mv.controller.setCenter(GeoPoint(located[0].lat!!, located[0].lng!!))
+                        }
+                        located.size > 1 -> {
+                            val box = BoundingBox.fromGeoPoints(located.map { GeoPoint(it.lat!!, it.lng!!) })
+                            mv.zoomToBoundingBox(box.increaseByScale(1.4f), false, 80)
+                        }
+                    }
+                }
+            }
+            mv.invalidate()
+        },
+    )
+}
+
+/** A small price tag pin: ink for houses we're considering, red for favorites, grey for "not for us". */
+private fun pinBitmap(context: Context, h: House): Bitmap {
+    val d = context.resources.displayMetrics.density
+    val text = shortPrice(h.price)
+    val bg = when {
+        h.status == HouseStatus.NOT_FOR_ME -> 0xFF8C98A5.toInt()
+        h.favorite -> Palette.Heart.toArgb()
+        else -> Palette.Ink.toArgb()
+    }
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 13 * d
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+    }
+    val padH = 9 * d
+    val boxH = 26 * d
+    val tail = 7 * d
+    val w = (paint.measureText(text) + padH * 2).toInt()
+    val bmp = Bitmap.createBitmap(w, (boxH + tail).toInt(), Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg }
+    c.drawRoundRect(RectF(0f, 0f, w.toFloat(), boxH), boxH / 2, boxH / 2, fill)
+    c.drawPath(
+        Path().apply {
+            moveTo(w / 2f - tail, boxH - 1)
+            lineTo(w / 2f, boxH + tail)
+            lineTo(w / 2f + tail, boxH - 1)
+            close()
+        },
+        fill,
+    )
+    val y = boxH / 2 - (paint.descent() + paint.ascent()) / 2
+    c.drawText(text, padH, y, paint)
+    return bmp
+}

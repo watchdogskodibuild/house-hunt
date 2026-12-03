@@ -37,6 +37,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
@@ -106,8 +108,20 @@ fun HouseListScreen(
     var sort by rememberSaveable { mutableStateOf(SortOrder.NEWEST) }
     var sortMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
+    var cityFilter by rememberSaveable { mutableStateOf("") }
+    var hoodFilter by rememberSaveable { mutableStateOf("") }
+    var mapMode by rememberSaveable { mutableStateOf(false) }
 
-    val shown = remember(houses, query, filter, sort) {
+    // Cities and neighborhoods that appear in the list, most common first.
+    val cities = remember(houses) {
+        houses.map { it.cityName }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+    }
+    val hoods = remember(houses, cityFilter) {
+        houses.filter { it.cityName == cityFilter }.map { it.neighborhood }.filter { it.isNotBlank() }
+            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+    }
+
+    val shown = remember(houses, query, filter, sort, cityFilter, hoodFilter) {
         val q = query.trim().lowercase()
         houses
             .filter { h ->
@@ -117,6 +131,8 @@ fun HouseListScreen(
                     else -> h.status.name == filter
                 }
             }
+            .filter { h -> cityFilter.isEmpty() || h.cityName == cityFilter }
+            .filter { h -> hoodFilter.isEmpty() || h.neighborhood == hoodFilter }
             .filter { h ->
                 q.isEmpty() || listOf(h.title, h.address, h.city, h.ownerName, h.ownerPhone, h.notes)
                     .any { it.lowercase().contains(q) }
@@ -132,25 +148,8 @@ fun HouseListScreen(
             }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAdd,
-                containerColor = Palette.Ink,
-                contentColor = Color.White,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("הוספת בית", fontWeight = FontWeight.SemiBold) },
-            )
-        },
-    ) { inner ->
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = inner.calculateBottomPadding() + 96.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // ---- Header ----
-            item {
+    // Header, search and filters are shared by the list and the map view.
+    val top: @Composable () -> Unit = {
                 Column(Modifier.statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // The Halloween "hunt" mark, same artwork as the launcher icon.
@@ -195,12 +194,26 @@ fun HouseListScreen(
                         }
                     }
                 }
-            }
-
-            // ---- Search + sort ----
-            item {
+                }
+    val searchRow: @Composable () -> Unit = {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     SearchField(query, { query = it }, Modifier.weight(1f))
+                    Spacer(Modifier.width(8.dp))
+                    Surface(
+                        onClick = { mapMode = !mapMode },
+                        shape = CircleShape,
+                        color = if (mapMode) Palette.Ink else cardColor,
+                        contentColor = if (mapMode) Color.White else MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(1.dp, if (mapMode) Palette.Ink else MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (mapMode) Icons.AutoMirrored.Filled.List else Icons.Filled.Map,
+                                contentDescription = if (mapMode) "תצוגת רשימה" else "תצוגת מפה",
+                            )
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
                     Box {
                         Surface(
@@ -224,10 +237,9 @@ fun HouseListScreen(
                         }
                     }
                 }
-            }
-
-            // ---- Filters ----
-            item {
+                }
+    val filterRows: @Composable () -> Unit = {
+        Column {
                 LazyRow(
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -240,21 +252,121 @@ fun HouseListScreen(
                         Chip(s.label, houses.count { it.status == s }, filter == s.name) { filter = s.name }
                     }
                 }
-            }
+            
+                if (cities.size >= 2 || cityFilter.isNotEmpty()) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        item {
+                            PlaceChip("כל הערים", cityFilter.isEmpty()) { cityFilter = ""; hoodFilter = "" }
+                        }
+                        items(cities, key = { it.key }) { (name, count) ->
+                            PlaceChip("$name  $count", cityFilter == name) {
+                                if (cityFilter == name) {
+                                    cityFilter = ""
+                                } else {
+                                    cityFilter = name
+                                }
+                                hoodFilter = ""
+                            }
+                        }
+                    }
+                }
+                if (cityFilter.isNotEmpty() && hoods.size >= 2) {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        item { PlaceChip("כל השכונות", hoodFilter.isEmpty(), small = true) { hoodFilter = "" } }
+                        items(hoods, key = { it.key }) { (name, count) ->
+                            PlaceChip("$name  $count", hoodFilter == name, small = true) { hoodFilter = if (hoodFilter == name) "" else name }
+                        }
+                    }
+                }
+        }
+    }
 
-            if (shown.isEmpty()) {
-                item { EmptyState(hasAny = houses.isNotEmpty(), loaded = vm.loaded, onAdd = onAdd) }
-            } else {
-                items(shown, key = { it.id }) { house ->
-                    HouseCard(
-                        house = house,
-                        vm = vm,
-                        onClick = { onOpen(house.id) },
-                        onFavorite = { vm.toggleFavorite(house) },
-                        modifier = Modifier.padding(horizontal = 16.dp),
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onAdd,
+                containerColor = Palette.Ink,
+                contentColor = Color.White,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("הוספת בית", fontWeight = FontWeight.SemiBold) },
+            )
+        },
+    ) { inner ->
+        if (mapMode) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                top()
+                searchRow()
+                filterRows()
+                val missing = shown.count { it.lat == null || it.lng == null }
+                if (missing > 0) {
+                    Text(
+                        if (missing == 1) "בית אחד עוד בלי מיקום על המפה (צריך כתובת)" else "$missing בתים עוד בלי מיקום על המפה (צריך כתובת)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                 }
+                HousesMap(
+                    shown,
+                    Modifier
+                        .padding(start = 16.dp, end = 16.dp, bottom = inner.calculateBottomPadding() + 16.dp)
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(MaterialTheme.shapes.large),
+                    onOpen = onOpen,
+                )
             }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = inner.calculateBottomPadding() + 96.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item { top() }
+                item { searchRow() }
+                item { filterRows() }
+                if (shown.isEmpty()) {
+                    item { EmptyState(hasAny = houses.isNotEmpty(), loaded = vm.loaded, onAdd = onAdd) }
+                } else {
+                    items(shown, key = { it.id }) { house ->
+                        HouseCard(
+                            house = house,
+                            vm = vm,
+                            onClick = { onOpen(house.id) },
+                            onFavorite = { vm.toggleFavorite(house) },
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceChip(label: String, selected: Boolean, small: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(Modifier.padding(horizontal = if (small) 12.dp else 14.dp, vertical = if (small) 5.dp else 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!small) {
+                Icon(Icons.Filled.Place, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(label, style = if (small) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge)
         }
     }
 }

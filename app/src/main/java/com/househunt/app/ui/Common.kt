@@ -62,14 +62,42 @@ const val APK_LINK = "https://github.com/watchdogskodibuild/house-hunt/releases/
 fun formatPrice(price: Long?): String =
     if (price == null) "עוד אין מחיר" else "${NumberFormat.getIntegerInstance(java.util.Locale.US).format(price)} $CURRENCY"
 
-/** 2,450,000 -> ₪2.45M ; 950,000 -> ₪950K. For tight spaces. */
+/** 2,450,000 -> "2.45M ₪" ; 950,000 -> "950K ₪". For tight spaces like map pins. */
 fun shortPrice(price: Long?): String {
-    if (price == null) return "—"
+    if (price == null) return "?"
     return when {
-        price >= 1_000_000 -> CURRENCY + String.format(java.util.Locale.US, "%.2f", price / 1_000_000.0).trimEnd('0').trimEnd('.') + "M"
-        price >= 10_000 -> CURRENCY + (price / 1000) + "K"
+        price >= 1_000_000 -> String.format(java.util.Locale.US, "%.2f", price / 1_000_000.0).trimEnd('0').trimEnd('.') + "M " + CURRENCY
+        price >= 10_000 -> "${price / 1000}K $CURRENCY"
         else -> formatPrice(price)
     }
+}
+
+/** The city part of "neighborhood, city" (the last part). */
+val House.cityName: String
+    get() = city.split(',').map { it.trim() }.lastOrNull { it.isNotEmpty() }.orEmpty()
+
+/** The neighborhood part of "neighborhood, city" (everything before the city). */
+val House.neighborhood: String
+    get() = city.split(',').map { it.trim() }.filter { it.isNotEmpty() }.dropLast(1).joinToString(", ")
+
+fun Context.openGoogleMaps(h: House) {
+    val uri = if (h.lat != null && h.lng != null) {
+        Uri.parse("geo:${h.lat},${h.lng}?q=${h.lat},${h.lng}(${Uri.encode(h.displayName)})")
+    } else {
+        Uri.parse("geo:0,0?q=${Uri.encode(h.fullAddress)}")
+    }
+    val maps = Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
+    try {
+        startActivity(maps)
+    } catch (e: ActivityNotFoundException) {
+        launch(Intent(Intent.ACTION_VIEW, uri), "לא נמצאה אפליקציית מפות")
+    }
+}
+
+fun Context.openWaze(h: House) {
+    val url = if (h.lat != null && h.lng != null) "https://waze.com/ul?ll=${h.lat},${h.lng}&navigate=yes"
+    else "https://waze.com/ul?q=${Uri.encode(h.fullAddress)}&navigate=yes"
+    launch(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "לא הצלחנו לפתוח את Waze")
 }
 
 // ---------- The key tag: the app's signature price label ----------
