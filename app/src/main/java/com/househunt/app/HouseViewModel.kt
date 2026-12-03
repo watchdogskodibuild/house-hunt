@@ -2,6 +2,8 @@ package com.househunt.app
 
 import android.app.Application
 import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.WebSettings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -44,6 +46,13 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
     fun photoFile(name: String): File = File(repo.photoDir, name)
 
     suspend fun importPhoto(uri: Uri): String? = repo.importPhoto(uri)
+
+    suspend fun importPhotoFromUrl(url: String, pageUrl: String?): String? {
+        val app = getApplication<Application>()
+        val ua = runCatching { WebSettings.getDefaultUserAgent(app) }.getOrDefault("Mozilla/5.0 (Linux; Android) Mobile")
+        val cookies = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+        return repo.importPhotoFromUrl(url, ua, pageUrl, cookies)
+    }
 
     /** A temporary file the camera app can write into. */
     fun newCameraUri(): Uri {

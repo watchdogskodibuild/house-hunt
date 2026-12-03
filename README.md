@@ -10,9 +10,13 @@ An Android app for keeping track of the houses you're interested in buying.
   - the owner's name and phone, with one-tap Call, SMS and WhatsApp
   - listing links (Yad2, Madlan, agent sites…)
   - status (Interested → Visit planned → Visited → Offer made / Not for me), a 1–5 star rating, and notes
+- **Fill in from a listing link:** paste a link, or use **Share → House Hunt** in Yad2, Madlan or your browser. The page opens
+  inside the app, and House Hunt reads the price, rooms, size, floor, address, contact name and phone, description and photos.
+  It uses the page's structured data (JSON-LD, Open Graph, embedded app data) and falls back to reading the Hebrew or English text.
+  You review the results before anything is filled in.
 - Search, filter by status or favorites, and sort by date, price, rating or name
 - Share a house's details as text
-- Everything is stored privately on the phone. No account is needed and the app uses no internet connection.
+- Everything is stored privately on the phone. No account is needed, and the app only goes online to open listing links you give it.
 
 ## Getting the APK
 Every push to `main` builds the app on GitHub Actions. To install it:

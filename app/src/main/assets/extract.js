@@ -1,0 +1,286 @@
+/*
+ * House Hunt page extractor.
+ * Injected into the loaded listing page (inside the app's WebView). Collects everything useful about
+ * the property from structured data (JSON-LD, Open Graph, embedded Next.js/app JSON) and falls back to
+ * reading the visible text (Hebrew + English patterns). Returns a JSON string.
+ */
+(function () {
+  var doc = document;
+  var out = {
+    title: '', price: null, rooms: '', size: '', floor: '', address: '', city: '',
+    ownerName: '', phone: '', description: '', images: [], found: []
+  };
+
+  // ---------- helpers ----------
+  function clean(s) { return (s == null ? '' : String(s)).replace(/\s+/g, ' ').trim(); }
+  function txt(v) {
+    if (v == null) return '';
+    if (typeof v === 'string' || typeof v === 'number') return clean(v);
+    if (typeof v === 'object') {
+      if (Array.isArray(v)) return v.length ? txt(v[0]) : '';
+      return clean(v.text || v.name || v.value || v.title || v.label || '');
+    }
+    return '';
+  }
+  function num(v) {
+    var s = txt(v).replace(/[^\d.]/g, '');
+    if (!s) return null;
+    var n = parseFloat(s);
+    return isFinite(n) ? n : null;
+  }
+  function numStr(n) {
+    if (n == null) return '';
+    var s = String(Math.round(n * 10) / 10);
+    return s;
+  }
+  function meta(names) {
+    for (var i = 0; i < names.length; i++) {
+      var el = doc.querySelector('meta[property="' + names[i] + '"],meta[name="' + names[i] + '"],meta[itemprop="' + names[i] + '"]');
+      if (el && el.getAttribute('content')) return clean(el.getAttribute('content'));
+    }
+    return '';
+  }
+  function abs(u) {
+    try { return new URL(u, location.href).href; } catch (e) { return ''; }
+  }
+  function setIf(key, value, source) {
+    if (value == null || value === '' || (typeof value === 'number' && !(value > 0))) return;
+    if (out[key] == null || out[key] === '' ) {
+      out[key] = value;
+      out.found.push(key + ':' + source);
+    }
+  }
+  var imgSeen = {};
+  function addImage(u) {
+    if (!u) return;
+    if (typeof u === 'object') u = u.url || u.src || u.contentUrl || u.href || u.original || u.large || u.medium || '';
+    if (typeof u !== 'string') return;
+    u = abs(u.trim());
+    if (!/^https?:/i.test(u)) return;
+    if (/\.svg(\?|$)|logo|icon|sprite|avatar|placeholder|pixel|tracking|1x1|blank\.(gif|png)/i.test(u)) return;
+    var key = u.split('#')[0];
+    if (imgSeen[key]) return;
+    imgSeen[key] = true;
+    out.images.push(u);
+  }
+
+  // ---------- 1. JSON-LD (schema.org) ----------
+  var ldNodes = [];
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
+    try {
+      var data = JSON.parse(s.textContent);
+      (function walk(n) {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        ldNodes.push(n);
+        if (n['@graph']) walk(n['@graph']);
+        ['mainEntity', 'itemOffered', 'about', 'object'].forEach(function (k) { if (n[k]) walk(n[k]); });
+      })(data);
+    } catch (e) { /* ignore broken JSON-LD */ }
+  });
+  var skipTypes = /^(WebSite|Organization|BreadcrumbList|SearchAction|WebPage|ListItem|ImageObject|SiteNavigationElement)$/i;
+  ldNodes.forEach(function (n) {
+    var type = [].concat(n['@type'] || '').join(',');
+    if (type && type.split(',').every(function (t) { return skipTypes.test(t); })) return;
+    setIf('title', txt(n.name), 'jsonld');
+    setIf('description', txt(n.description), 'jsonld');
+    var offers = n.offers ? [].concat(n.offers)[0] : null;
+    if (offers) setIf('price', num(offers.price || offers.lowPrice || (offers.priceSpecification || {}).price), 'jsonld');
+    if (n.price) setIf('price', num(n.price), 'jsonld');
+    setIf('rooms', numStr(num(n.numberOfRooms || n.numberOfBedrooms)), 'jsonld');
+    if (n.floorSize) setIf('size', numStr(num(n.floorSize.value != null ? n.floorSize.value : n.floorSize)), 'jsonld');
+    if (n.floorLevel) setIf('floor', txt(n.floorLevel), 'jsonld');
+    var addr = n.address || (n.location && n.location.address);
+    if (addr) {
+      if (typeof addr === 'string') setIf('address', clean(addr), 'jsonld');
+      else {
+        setIf('address', txt(addr.streetAddress), 'jsonld');
+        setIf('city', txt(addr.addressLocality || addr.addressRegion), 'jsonld');
+      }
+    }
+    var seller = (offers && (offers.seller || offers.offeredBy)) || n.seller || n.agent || n.broker || n.author;
+    if (seller && typeof seller === 'object' && !Array.isArray(seller)) {
+      setIf('ownerName', txt(seller.name), 'jsonld');
+      setIf('phone', txt(seller.telephone), 'jsonld');
+    }
+    if (n.telephone) setIf('phone', txt(n.telephone), 'jsonld');
+    [].concat(n.image || [], n.photo || []).forEach(addImage);
+  });
+
+  // ---------- 2. Embedded app JSON (Next.js __NEXT_DATA__, Nuxt, other JSON blobs) ----------
+  var KEYS = {
+    price: ['price', 'pricevalue', 'askingprice', 'saleprice', 'totalprice'],
+    rooms: ['rooms', 'roomscount', 'numberofrooms', 'roomsnumber', 'roomcount'],
+    size: ['squaremeter', 'squaremeters', 'sqm', 'squaremeterbuild', 'builtsquaremeter', 'floorsize', 'area', 'size', 'livingarea'],
+    floor: ['floor', 'floornumber', 'floorlevel'],
+    city: ['city', 'cityname', 'town', 'settlement', 'locality'],
+    street: ['street', 'streetname', 'streetaddress'],
+    house: ['house', 'housenumber', 'housenum', 'buildingnumber'],
+    neighborhood: ['neighborhood', 'neighbourhood', 'neighborhoodname', 'area_name'],
+    description: ['description', 'info', 'searchtext', 'freetext', 'remarks'],
+    contact: ['contactname', 'ownername', 'customername', 'agentname', 'brokername'],
+    phone: ['phone', 'phonenumber', 'contactphone', 'mobile', 'telephone', 'phone1'],
+    images: ['images', 'imageurls', 'photos', 'pictures', 'media', 'gallery', 'imgurls']
+  };
+  function pick(obj, list) {
+    for (var k in obj) {
+      if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+      if (list.indexOf(k.toLowerCase()) >= 0) return obj[k];
+    }
+    return undefined;
+  }
+  var blobs = [];
+  doc.querySelectorAll('script#__NEXT_DATA__, script[type="application/json"], script#__NUXT_DATA__').forEach(function (s) {
+    try { blobs.push(JSON.parse(s.textContent)); } catch (e) { }
+  });
+  try { if (window.__NEXT_DATA__) blobs.push(window.__NEXT_DATA__); } catch (e) { }
+  try { if (window.__INITIAL_STATE__) blobs.push(window.__INITIAL_STATE__); } catch (e) { }
+
+  // Breadth-first search for a key inside an object (not into arrays, which hold *other* listings).
+  function deep(obj, list, maxDepth) {
+    var queue = [[obj, 0]];
+    while (queue.length) {
+      var item = queue.shift(), o = item[0], d = item[1];
+      var v = pick(o, list);
+      if (v != null && v !== '') return v;
+      if (d >= (maxDepth || 3)) continue;
+      for (var k in o) {
+        if (!Object.prototype.hasOwnProperty.call(o, k)) continue;
+        var c = o[k];
+        if (c && typeof c === 'object' && !Array.isArray(c)) queue.push([c, d + 1]);
+      }
+    }
+    return undefined;
+  }
+  var best = null, bestScore = 0, visited = 0;
+  function scoreObj(o) {
+    var s = 0;
+    if (num(pick(o, KEYS.price)) > 0) s += 3; else return 0; // the listing object itself carries the price
+    if (deep(o, KEYS.rooms) != null) s += 2;
+    if (deep(o, KEYS.size) != null) s += 1;
+    if (deep(o, KEYS.floor) != null) s += 1;
+    if (deep(o, KEYS.city) != null || deep(o, KEYS.street) != null) s += 1;
+    if (deep(o, KEYS.images) != null) s += 1;
+    if (deep(o, KEYS.phone) != null || deep(o, KEYS.contact) != null) s += 1;
+    return s;
+  }
+  function walkJson(n, depth) {
+    if (!n || typeof n !== 'object' || depth > 30 || visited > 100000) return;
+    visited++;
+    if (Array.isArray(n)) { for (var i = 0; i < n.length; i++) walkJson(n[i], depth + 1); return; }
+    var sc = scoreObj(n);
+    // Strictly greater: the first (usually the main) listing wins over "similar listings" further down.
+    if (sc > bestScore) { bestScore = sc; best = n; }
+    for (var k in n) if (Object.prototype.hasOwnProperty.call(n, k)) walkJson(n[k], depth + 1);
+  }
+  blobs.forEach(function (b) { walkJson(b, 0); });
+
+  if (best && bestScore >= 5) {
+    var o = best;
+    setIf('price', num(pick(o, KEYS.price)), 'app');
+    setIf('rooms', numStr(num(deep(o, KEYS.rooms))), 'app');
+    var sz = deep(o, KEYS.size);
+    if (sz && typeof sz === 'object' && sz.value != null) sz = sz.value;
+    setIf('size', numStr(num(sz)), 'app');
+    var fl = deep(o, KEYS.floor);
+    if (fl != null) setIf('floor', txt(fl) === '0' ? 'Ground' : txt(fl), 'app');
+    if (typeof o.address === 'string') setIf('address', clean(o.address), 'app');
+    var street = txt(deep(o, KEYS.street));
+    var houseNo = deep(o, KEYS.house);
+    if (houseNo && typeof houseNo === 'object') houseNo = houseNo.number != null ? houseNo.number : txt(houseNo);
+    if (street) setIf('address', clean(street + ' ' + txt(houseNo)), 'app');
+    var city = txt(deep(o, KEYS.city));
+    var hood = txt(deep(o, KEYS.neighborhood));
+    setIf('city', [hood, city].filter(Boolean).join(', '), 'app');
+    setIf('description', txt(deep(o, KEYS.description)), 'app');
+    var contact = deep(o, ['contact', 'customer', 'owner', 'agent', 'seller', 'publisher', 'contactinfo'], 2);
+    if (contact && typeof contact === 'object') {
+      setIf('ownerName', txt(pick(contact, ['name', 'contactname', 'fullname', 'firstname'])), 'app');
+      setIf('phone', txt(pick(contact, KEYS.phone)), 'app');
+    }
+    setIf('ownerName', txt(deep(o, KEYS.contact)), 'app');
+    setIf('phone', txt(deep(o, KEYS.phone)), 'app');
+    var imgs = deep(o, KEYS.images);
+    if (imgs && typeof imgs === 'object') {
+      [].concat(Array.isArray(imgs) ? imgs : Object.keys(imgs).map(function (k) { return imgs[k]; })).forEach(addImage);
+    }
+    var cover = deep(o, ['coverimage', 'mainimage', 'image', 'thumbnail'], 1);
+    if (cover) addImage(cover);
+  }
+
+  // ---------- 3. Open Graph / meta ----------
+  setIf('title', meta(['og:title', 'twitter:title']), 'meta');
+  setIf('description', meta(['og:description', 'description', 'twitter:description']), 'meta');
+  setIf('price', num(meta(['product:price:amount', 'og:price:amount', 'price'])), 'meta');
+  setIf('address', meta(['og:street-address', 'place:location:address']), 'meta');
+  setIf('city', meta(['og:locality']), 'meta');
+  doc.querySelectorAll('meta[property="og:image"],meta[property="og:image:url"],meta[name="twitter:image"],link[rel="image_src"]').forEach(function (m) {
+    addImage(m.getAttribute('content') || m.getAttribute('href'));
+  });
+
+  // ---------- 4. Visible text fallbacks ----------
+  var root = doc.querySelector('main, article, [role="main"]') || doc.body;
+  var text = root ? (root.innerText || root.textContent || '') : '';
+  var flat = text.replace(/[\u200e\u200f\u202a-\u202e]/g, '');
+
+  function firstMatch(patterns) {
+    for (var i = 0; i < patterns.length; i++) {
+      var m = flat.match(patterns[i]);
+      if (m) return m[1];
+    }
+    return '';
+  }
+  var N = '(\\d{1,3}(?:[,.]\\d{3})+|\\d{4,9})';
+  if (out.price == null) {
+    var p = firstMatch([
+      new RegExp('₪\\s*' + N),
+      new RegExp(N + '\\s*(?:₪|ש["״\']?ח|ש״ח|NIS|ILS)', 'i'),
+      new RegExp('(?:מחיר|Price)\\s*:?\\s*\\n?\\s*₪?\\s*' + N, 'i'),
+      new RegExp('[$€£]\\s*' + N),
+    ]);
+    var pv = p ? parseInt(p.replace(/[,.]/g, ''), 10) : NaN;
+    if (pv >= 1000) setIf('price', pv, 'text');
+  }
+  setIf('rooms', firstMatch([
+    /(\d{1,2}(?:\.5)?)\s*\n?\s*(?:חדרים|חד['׳]|חדר)/,
+    /חדרים\s*:?\s*\n?\s*(\d{1,2}(?:\.5)?)/,
+    /(\d{1,2}(?:\.5)?)\s*(?:rooms?|bedrooms?|beds?)\b/i,
+    /(?:rooms?|bedrooms?)\s*:?\s*\n?\s*(\d{1,2}(?:\.5)?)/i,
+  ]), 'text');
+  setIf('size', firstMatch([
+    /(\d{2,4})\s*\n?\s*(?:מ["״']ר|מטר|מ"ר|מ׳ר)/,
+    /(?:מ["״']ר|גודל(?: במ["״']ר)?|שטח(?: בנוי)?)\s*:?\s*\n?\s*(\d{2,4})/,
+    /(\d{2,4})\s*(?:sqm|sq\.?\s?m|m²|m2|square met(?:er|re)s?)\b/i,
+    /(?:size|area)\s*:?\s*\n?\s*(\d{2,4})/i,
+  ]), 'text');
+  setIf('floor', firstMatch([
+    /קומה\s*:?\s*\n?\s*(\d{1,2}(?:\s*מתוך\s*\d{1,2})?|קרקע)/,
+    /(\d{1,2})\s*\n\s*קומה/,
+    /floor\s*:?\s*\n?\s*(\d{1,2}(?:\s*(?:of|\/)\s*\d{1,2})?|ground)/i,
+    /(\d{1,2})(?:st|nd|rd|th)\s+floor/i,
+  ]), 'text');
+
+  // Phone: tel: links first, then Israeli/international-looking numbers in the text.
+  var tel = doc.querySelector('a[href^="tel:"]');
+  if (tel) setIf('phone', clean(decodeURIComponent(tel.getAttribute('href').slice(4))), 'link');
+  var ph = flat.match(/(?:\+972[-\s]?|\b0)(?:5\d|[23489]|7\d)[-\s]?\d{3}[-\s]?\d{4}\b/);
+  if (ph) setIf('phone', clean(ph[0]), 'text');
+
+  var h1 = doc.querySelector('h1');
+  if (h1) setIf('title', clean(h1.innerText || h1.textContent), 'h1');
+  setIf('title', clean(doc.title), 'title');
+
+  // Large images on the page (works in a real browser where image sizes are known).
+  doc.querySelectorAll('img').forEach(function (img) {
+    var w = img.naturalWidth || parseInt(img.getAttribute('width') || '0', 10);
+    var h = img.naturalHeight || parseInt(img.getAttribute('height') || '0', 10);
+    if (w >= 400 && h >= 250) addImage(img.currentSrc || img.src);
+  });
+
+  // ---------- tidy ----------
+  if (out.description.length > 2000) out.description = out.description.slice(0, 2000) + '…';
+  if (out.title.length > 120) out.title = out.title.slice(0, 120);
+  out.images = out.images.slice(0, 20);
+  out.url = location.href;
+  return JSON.stringify(out);
+})();

@@ -16,6 +16,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.io.File
 import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.UUID
 
 /**
@@ -134,6 +136,34 @@ class HouseRepository(private val context: Context) {
             name
         }.getOrNull()
     }
+
+    /** Downloads an image from the web and stores it like a picked photo. Returns the file name. */
+    suspend fun importPhotoFromUrl(url: String, userAgent: String, referer: String?, cookies: String?): String? =
+        withContext(Dispatchers.IO) {
+            val tmp = File(context.cacheDir, "download-${UUID.randomUUID()}")
+            try {
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", userAgent)
+                    setRequestProperty("Accept", "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8")
+                    if (!referer.isNullOrBlank()) setRequestProperty("Referer", referer)
+                    if (!cookies.isNullOrBlank()) setRequestProperty("Cookie", cookies)
+                }
+                try {
+                    if (conn.responseCode !in 200..299) return@withContext null
+                    conn.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                } finally {
+                    conn.disconnect()
+                }
+                importPhoto(Uri.fromFile(tmp))
+            } catch (e: Exception) {
+                null
+            } finally {
+                tmp.delete()
+            }
+        }
 
     companion object {
         private const val MAX_DIM = 1920

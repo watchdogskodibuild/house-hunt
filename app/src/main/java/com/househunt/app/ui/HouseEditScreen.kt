@@ -30,6 +30,8 @@ import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +75,7 @@ import kotlinx.coroutines.launch
 fun HouseEditScreen(
     vm: HouseViewModel,
     id: String?,
+    importUrl: String? = null,
     onDone: () -> Unit,
 ) {
     val original = remember(id) { id?.let { vm.house(it) } ?: House() }
@@ -101,6 +104,11 @@ fun HouseEditScreen(
     var cameraUri by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by remember { mutableIntStateOf(0) }
     var confirmDiscard by remember { mutableStateOf(false) }
+
+    // Import-from-link flow: prompt for URL -> browse page -> review -> fill in.
+    var askUrl by remember { mutableStateOf(false) }
+    var browseUrl by rememberSaveable { mutableStateOf(importUrl) }
+    var found by remember { mutableStateOf<ListingData?>(null) }
 
     fun build(): House = original.copy(
         title = title.trim(),
@@ -134,6 +142,41 @@ fun HouseEditScreen(
             vm.clearCameraTemp()
             if (failed > 0) Toast.makeText(context, "$failed photo(s) couldn't be added", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun downloadPhotos(urls: List<String>, pageUrl: String) {
+        if (urls.isEmpty()) return
+        importing += urls.size
+        scope.launch {
+            var failed = 0
+            for (u in urls) {
+                val name = vm.importPhotoFromUrl(u, pageUrl)
+                if (name != null) photos.add(name) else failed++
+                importing--
+            }
+            if (failed > 0) Toast.makeText(context, "$failed photo(s) couldn't be downloaded", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun applyImport(d: ListingData, overwrite: Boolean, withPhotos: Boolean) {
+        fun take(current: String, new: String): String = if (new.isNotBlank() && (overwrite || current.isBlank())) new else current
+        title = take(title, d.title)
+        address = take(address, d.address)
+        city = take(city, d.city)
+        if (d.price != null && (overwrite || price.isBlank())) price = d.price.toString()
+        rooms = take(rooms, d.rooms)
+        size = take(size, d.size)
+        floor = take(floor, d.floor)
+        ownerName = take(ownerName, d.ownerName)
+        ownerPhone = take(ownerPhone, d.phone)
+        val link = d.url.ifBlank { browseUrl.orEmpty() }
+        if (link.isNotBlank() && link !in links.lines().map { it.trim() }) {
+            links = (links.lines().map { it.trim() }.filter { it.isNotEmpty() } + link).joinToString("\n")
+        }
+        if (d.description.isNotBlank() && !notes.contains(d.description.take(40))) {
+            notes = if (notes.isBlank()) d.description else notes.trimEnd() + "\n\n" + d.description
+        }
+        if (withPhotos) downloadPhotos(d.images, link)
     }
 
     val pickPhotos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(30)) { uris ->
@@ -185,6 +228,12 @@ fun HouseEditScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // ---- Import ----
+            Button(onClick = { askUrl = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Filled.Link, contentDescription = null)
+                Text("  Fill in from a listing link")
+            }
+
             // ---- Photos ----
             SectionLabel("Photos")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 2.dp)) {
@@ -294,6 +343,37 @@ fun HouseEditScreen(
                 minLines = 4,
             )
         }
+    }
+
+    if (askUrl) {
+        val firstLink = links.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+        ImportUrlPrompt(
+            initial = firstLink,
+            onGo = { askUrl = false; browseUrl = it },
+            onDismiss = { askUrl = false },
+        )
+    }
+
+    browseUrl?.let { url ->
+        ListingImportDialog(
+            url = url,
+            onResult = { data ->
+                found = data.copy(url = data.url.ifBlank { url })
+                browseUrl = null
+            },
+            onDismiss = { browseUrl = null },
+        )
+    }
+
+    found?.let { data ->
+        ImportReviewDialog(
+            data = data,
+            onApply = { overwrite, withPhotos ->
+                found = null
+                applyImport(data, overwrite, withPhotos)
+            },
+            onDismiss = { found = null },
+        )
     }
 
     if (confirmDiscard) {
