@@ -331,6 +331,18 @@ fun Context.shareText(subject: String, text: String) {
     launch(Intent.createChooser(send, subject), "אין אפליקציה לשיתוף")
 }
 
+/** Opens the share sheet for a file we created (spreadsheet, backup). */
+fun Context.shareFile(uri: Uri, mime: String, title: String) {
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = mime
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        clipData = ClipData.newRawUri(null, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    launch(Intent.createChooser(send, title), "אין אפליקציה לשיתוף")
+}
+
 /** Shares a house's details, optionally with its photos (e.g. into a WhatsApp chat). */
 fun Context.shareHouse(house: House, vm: HouseViewModel, withPhotos: Boolean) {
     val text = houseSummary(house)

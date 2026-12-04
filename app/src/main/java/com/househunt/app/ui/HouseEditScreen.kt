@@ -91,6 +91,8 @@ fun HouseEditScreen(
     var rooms by rememberSaveable { mutableStateOf(original.rooms) }
     var size by rememberSaveable { mutableStateOf(original.sizeSqm) }
     var land by rememberSaveable { mutableStateOf(original.landSqm) }
+    var renovation by rememberSaveable { mutableStateOf(original.renovation?.toString() ?: "") }
+    var importedFeatures by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var floor by rememberSaveable { mutableStateOf(original.floor) }
     var status by rememberSaveable { mutableStateOf(original.status) }
     var rating by rememberSaveable { mutableIntStateOf(original.rating) }
@@ -124,6 +126,9 @@ fun HouseEditScreen(
         rooms = rooms.trim(),
         sizeSqm = size.trim(),
         landSqm = land.trim(),
+        renovation = renovation.filter { it.isDigit() }.toLongOrNull(),
+        // Features read from a listing only fill in what we haven't marked ourselves.
+        features = importedFeatures + original.features,
         floor = floor.trim(),
         status = status,
         rating = rating,
@@ -174,6 +179,7 @@ fun HouseEditScreen(
 
     fun applyImport(d: ListingData, overwrite: Boolean, images: List<String>, withNotes: Boolean) {
         fun take(current: String, new: String): String = if (new.isNotBlank() && (overwrite || current.isBlank())) new else current
+        if (d.features.isNotEmpty()) importedFeatures = d.features
         if (d.lat != null && d.lng != null) {
             importedLat = d.lat
             importedLng = d.lng
@@ -366,6 +372,13 @@ fun HouseEditScreen(
                 Field(size, { size = it }, "גודל הבית (מ״ר)", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
                 Field(land, { land = it }, "גודל המגרש (מ״ר)", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
             }
+            Field(
+                renovation,
+                { v -> renovation = v.filter { it.isDigit() } },
+                "עלות שיפוץ משוערת ($CURRENCY, לא חובה)",
+                keyboard = KeyboardType.Number,
+                supporting = renovation.toLongOrNull()?.let { formatPrice(it) },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(rooms, { rooms = it }, "חדרים", Modifier.weight(1f), keyboard = KeyboardType.Decimal)
                 Field(floor, { floor = it }, "קומה / קומות", Modifier.weight(1f))

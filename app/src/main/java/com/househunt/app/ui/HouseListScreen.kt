@@ -1,6 +1,26 @@
 package com.househunt.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.househunt.app.data.Costs
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.res.painterResource
@@ -88,6 +108,7 @@ private enum class SortOrder(val label: String) {
     PRICE_HIGH("המחיר הגבוה"),
     RATING("הדירוג הגבוה"),
     NAME("שם"),
+    DISTANCE("הכי קרוב למקום שלנו"),
 }
 
 private const val FILTER_ALL = "ALL"
@@ -99,6 +120,8 @@ fun HouseListScreen(
     onOpen: (String) -> Unit,
     onAdd: () -> Unit,
     onHunt: () -> Unit,
+    onPlaces: () -> Unit = {},
+    onCompare: (List<String>) -> Unit = {},
 ) {
     val houses by vm.houses.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
@@ -111,6 +134,32 @@ fun HouseListScreen(
     var cityFilter by rememberSaveable { mutableStateOf("") }
     var hoodFilter by rememberSaveable { mutableStateOf("") }
     var mapMode by rememberSaveable { mutableStateOf(false) }
+    val places by vm.places.collectAsStateWithLifecycle()
+    // Extra filters: required features (comma separated keys) and max distance from one of our places.
+    var featureFilter by rememberSaveable { mutableStateOf("") }
+    var distPlaceId by rememberSaveable { mutableStateOf("") }
+    var distMax by rememberSaveable { mutableStateOf(0) }
+    var filtersOpen by remember { mutableStateOf(false) }
+    var compareMode by rememberSaveable { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    val scope = rememberCoroutineScope()
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            val n = runCatching { vm.restoreBackup(uri) }.getOrElse { -1 }
+            Toast.makeText(
+                context,
+                if (n < 0) "לא הצלחנו לקרוא את קובץ הגיבוי" else if (n == 0) "הכול כבר היה כאן, לא נוסף שום דבר" else "שוחזרו $n בתים",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+    val requiredFeatures = featureFilter.split(',').filter { it.isNotBlank() }
+    val distPlace = places.firstOrNull { it.id == distPlaceId } ?: places.firstOrNull()
+    fun distanceTo(h: House, p: com.househunt.app.data.Place?): Double? {
+        val lat = h.lat
+        val lng = h.lng
+        return if (p == null || lat == null || lng == null) null else Costs.distanceKm(lat, lng, p.lat, p.lng)
+    }
 
     // Cities and neighborhoods that appear in the list, most common first.
     val cities = remember(houses) {
@@ -121,16 +170,19 @@ fun HouseListScreen(
             .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
     }
 
-    val shown = remember(houses, query, filter, sort, cityFilter, hoodFilter) {
+    val shown = remember(houses, query, filter, sort, cityFilter, hoodFilter, featureFilter, distPlace, distMax) {
         val q = query.trim().lowercase()
         houses
             .filter { h ->
+                // "Not for us" houses live in the archive and only show when it's selected.
                 when (filter) {
-                    FILTER_ALL -> true
-                    FILTER_FAV -> h.favorite
+                    FILTER_ALL -> h.status != HouseStatus.NOT_FOR_ME
+                    FILTER_FAV -> h.favorite && h.status != HouseStatus.NOT_FOR_ME
                     else -> h.status.name == filter
                 }
             }
+            .filter { h -> requiredFeatures.all { h.has(it) } }
+            .filter { h -> distMax <= 0 || (distanceTo(h, distPlace)?.let { it <= distMax } ?: false) }
             .filter { h -> cityFilter.isEmpty() || h.cityName == cityFilter }
             .filter { h -> hoodFilter.isEmpty() || h.neighborhood == hoodFilter }
             .filter { h ->
@@ -144,6 +196,7 @@ fun HouseListScreen(
                     SortOrder.PRICE_HIGH -> list.sortedWith(compareByDescending<House, Long?>(nullsFirst(naturalOrder<Long>())) { it.price })
                     SortOrder.RATING -> list.sortedByDescending { it.rating }
                     SortOrder.NAME -> list.sortedBy { it.displayName.lowercase() }
+                    SortOrder.DISTANCE -> list.sortedBy { distanceTo(it, distPlace) ?: Double.MAX_VALUE }
                 }
             }
     }
@@ -184,6 +237,38 @@ fun HouseListScreen(
                                         moreMenu = false
                                         context.shareText("ציד הבתים שלנו", listSummary(shown))
                                     },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("השוואת בתים") },
+                                    leadingIcon = { Icon(Icons.Filled.CompareArrows, contentDescription = null) },
+                                    onClick = { moreMenu = false; compareMode = true; selected.clear() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("המקומות שלנו") },
+                                    leadingIcon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                                    onClick = { moreMenu = false; onPlaces() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("ייצוא לאקסל") },
+                                    leadingIcon = { Icon(Icons.Filled.TableChart, contentDescription = null) },
+                                    onClick = {
+                                        moreMenu = false
+                                        scope.launch { context.shareFile(vm.exportCsv(), "text/csv", "House Hunt - טבלה") }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("גיבוי מלא") },
+                                    leadingIcon = { Icon(Icons.Filled.Backup, contentDescription = null) },
+                                    onClick = {
+                                        moreMenu = false
+                                        Toast.makeText(context, "מכינים את קובץ הגיבוי…", Toast.LENGTH_SHORT).show()
+                                        scope.launch { context.shareFile(vm.exportBackup(), "application/zip", "House Hunt - גיבוי") }
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("שחזור מגיבוי") },
+                                    leadingIcon = { Icon(Icons.Filled.Restore, contentDescription = null) },
+                                    onClick = { moreMenu = false; restore.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                                 )
                                 DropdownMenuItem(
                                     text = { Text("מחפשים ביחד") },
@@ -248,8 +333,26 @@ fun HouseListScreen(
                     item {
                         Chip("מועדפים", houses.count { it.favorite }, filter == FILTER_FAV, icon = true) { filter = FILTER_FAV }
                     }
-                    items(HouseStatus.entries.filter { s -> houses.any { it.status == s } || filter == s.name }) { s ->
+                    items(HouseStatus.entries.filter { s -> s != HouseStatus.NOT_FOR_ME && (houses.any { it.status == s } || filter == s.name) }) { s ->
                         Chip(s.label, houses.count { it.status == s }, filter == s.name) { filter = s.name }
+                    }
+                    item {
+                        val active = requiredFeatures.size + if (distMax > 0) 1 else 0
+                        FilterChip(
+                            selected = active > 0,
+                            onClick = { filtersOpen = true },
+                            label = { Text(if (active > 0) "סינון ($active)" else "סינון") },
+                            leadingIcon = { Icon(Icons.Filled.Tune, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            shape = RoundedCornerShape(50),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = cardColor,
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            ),
+                        )
+                    }
+                    val archived = houses.count { it.status == HouseStatus.NOT_FOR_ME }
+                    if (archived > 0 || filter == HouseStatus.NOT_FOR_ME.name) {
+                        item { Chip("ארכיון", archived, filter == HouseStatus.NOT_FOR_ME.name) { filter = HouseStatus.NOT_FOR_ME.name } }
                     }
                 }
             
@@ -291,8 +394,27 @@ fun HouseListScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            if (compareMode) {
+                Surface(color = cardColor, shadowElevation = 8.dp) {
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (selected.isEmpty()) "בחרו 2 או 3 בתים להשוואה" else "נבחרו ${selected.size} מתוך 3",
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { compareMode = false; selected.clear() }) { Text("ביטול") }
+                        Surface(
+                            onClick = { if (selected.size >= 2) { onCompare(selected.toList()); compareMode = false } },
+                            shape = RoundedCornerShape(50),
+                            color = if (selected.size >= 2) Palette.Ink else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (selected.size >= 2) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        ) { Text("השוואה", Modifier.padding(horizontal = 20.dp, vertical = 10.dp), fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
+        },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (!compareMode) ExtendedFloatingActionButton(
                 onClick = onAdd,
                 containerColor = Palette.Ink,
                 contentColor = Color.White,
@@ -317,6 +439,7 @@ fun HouseListScreen(
                 }
                 HousesMap(
                     shown,
+                    extraPins = places,
                     Modifier
                         .padding(start = 16.dp, end = 16.dp, bottom = inner.calculateBottomPadding() + 16.dp)
                         .fillMaxWidth()
@@ -334,22 +457,124 @@ fun HouseListScreen(
                 item { top() }
                 item { searchRow() }
                 item { filterRows() }
+                val now = System.currentTimeMillis()
+                val upcoming = houses.filter { it.visitAt != null && it.visitAt > now - 2 * 3600_000 && it.visitAt < now + 21L * 86_400_000 }
+                    .sortedBy { it.visitAt }
+                if (upcoming.isNotEmpty() && !compareMode) {
+                    item { UpcomingVisits(upcoming, onOpen) }
+                }
                 if (shown.isEmpty()) {
                     item { EmptyState(hasAny = houses.isNotEmpty(), loaded = vm.loaded, onAdd = onAdd) }
                 } else {
                     items(shown, key = { it.id }) { house ->
+                        val d = distanceTo(house, distPlace)
                         HouseCard(
                             house = house,
                             vm = vm,
-                            onClick = { onOpen(house.id) },
+                            onClick = {
+                                if (compareMode) {
+                                    if (house.id in selected) selected.remove(house.id)
+                                    else if (selected.size < 3) selected.add(house.id)
+                                    else Toast.makeText(context, "אפשר להשוות עד 3 בתים", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    onOpen(house.id)
+                                }
+                            },
                             onFavorite = { vm.toggleFavorite(house) },
                             modifier = Modifier.padding(horizontal = 16.dp),
+                            distance = if (d != null && distPlace != null) "${formatKm(d)} מ${distPlace.name}" else null,
+                            selected = if (compareMode) house.id in selected else null,
                         )
                     }
                 }
             }
         }
     }
+
+    if (filtersOpen) {
+        FiltersDialog(
+            required = requiredFeatures,
+            places = places,
+            placeId = distPlaceId,
+            maxKm = distMax,
+            onApply = { f, pid, km ->
+                featureFilter = f.joinToString(",")
+                distPlaceId = pid
+                distMax = km
+                filtersOpen = false
+            },
+            onPlaces = { filtersOpen = false; onPlaces() },
+            onDismiss = { filtersOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun UpcomingVisits(list: List<House>, onOpen: (String) -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Text("ביקורים קרובים", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(list, key = { it.id }) { h ->
+                Surface(onClick = { onOpen(h.id) }, shape = MaterialTheme.shapes.medium, color = Palette.Ink, contentColor = Color.White) {
+                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp).width(200.dp)) {
+                        Text(formatVisit(h.visitAt ?: 0L), style = MaterialTheme.typography.labelLarge, color = Palette.BrassSoft)
+                        Text(h.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (h.fullAddress.isNotBlank()) {
+                            Text(h.fullAddress, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FiltersDialog(
+    required: List<String>,
+    places: List<com.househunt.app.data.Place>,
+    placeId: String,
+    maxKm: Int,
+    onApply: (List<String>, String, Int) -> Unit,
+    onPlaces: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val chosen = remember { mutableStateListOf<String>().apply { addAll(required) } }
+    var pid by remember { mutableStateOf(placeId.ifBlank { places.firstOrNull()?.id.orEmpty() }) }
+    var km by remember { mutableStateOf(maxKm) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("סינון") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("רק בתים שיש בהם:", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.househunt.app.data.Features.property.forEach { (key, label) ->
+                        val on = key in chosen
+                        FilterChip(selected = on, onClick = { if (on) chosen.remove(key) else chosen.add(key) }, label = { Text(label) })
+                    }
+                }
+                HorizontalDivider()
+                Text("מרחק מקסימלי", style = MaterialTheme.typography.titleSmall)
+                if (places.isEmpty()) {
+                    Text("הוסיפו מקומות חשובים כדי לסנן לפי מרחק.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onPlaces) { Text("הוספת מקומות") }
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        places.forEach { p -> FilterChip(selected = pid == p.id, onClick = { pid = p.id }, label = { Text("מ${p.name}") }) }
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0, 3, 5, 10, 20, 30, 50).forEach { k ->
+                            FilterChip(selected = km == k, onClick = { km = k }, label = { Text(if (k == 0) "בלי הגבלה" else "עד $k ק״מ") })
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onApply(chosen.toList(), pid, km) }) { Text("הצגה") } },
+        dismissButton = { TextButton(onClick = { onApply(emptyList(), pid, 0) }) { Text("ניקוי") } },
+    )
 }
 
 @Composable
@@ -519,6 +744,8 @@ private fun HouseCard(
     onClick: () -> Unit,
     onFavorite: () -> Unit,
     modifier: Modifier = Modifier,
+    distance: String? = null,
+    selected: Boolean? = null,
 ) {
     val dim = house.status == HouseStatus.NOT_FOR_ME
     Surface(
@@ -557,6 +784,28 @@ private fun HouseCard(
                     }
                 }
                 KeyTag(house.price, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp))
+                // Price dropped since we added it
+                val change = house.lastPriceChange
+                if (change != null && change < 0) {
+                    Surface(
+                        color = Color(0xFF2E9D5B),
+                        contentColor = Color.White,
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 46.dp),
+                    ) {
+                        Text("↓ ירד ${shortPrice(-change)}", Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                if (selected != null) {
+                    Box(Modifier.fillMaxSize().background(if (selected) Palette.Ink.copy(alpha = 0.35f) else Color.Transparent))
+                    Box(
+                        Modifier.align(Alignment.Center).size(48.dp).clip(CircleShape)
+                            .background(if (selected) Palette.Ink else Color.White.copy(alpha = 0.9f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) Icon(Icons.Filled.Check, contentDescription = "נבחר", tint = Color.White)
+                    }
+                }
                 if (house.photos.size > 1) {
                     Text(
                         "${house.photos.size} תמונות",
@@ -598,6 +847,13 @@ private fun HouseCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                val visit = house.visitAt
+                if (visit != null && visit > System.currentTimeMillis() - 2 * 3600_000) {
+                    Text("📅 ביקור: ${formatVisit(visit)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 2.dp))
+                }
+                if (distance != null) {
+                    Text("📍 $distance", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
                 }
                 if (house.rooms.isNotBlank() || house.sizeSqm.isNotBlank() || house.landSqm.isNotBlank() || house.floor.isNotBlank()) {
                     HorizontalDivider(Modifier.padding(vertical = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)

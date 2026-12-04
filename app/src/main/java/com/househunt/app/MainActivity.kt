@@ -22,6 +22,14 @@ import com.househunt.app.ui.HouseEditScreen
 import com.househunt.app.ui.HouseHuntTheme
 import com.househunt.app.ui.HouseListScreen
 import com.househunt.app.ui.HuntScreen
+import com.househunt.app.ui.CompareScreen
+import com.househunt.app.ui.PlacesScreen
+import com.househunt.app.notify.Notify
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import com.househunt.app.ui.normalizeUrl
 
 class MainActivity : ComponentActivity() {
@@ -32,16 +40,23 @@ class MainActivity : ComponentActivity() {
     /** A hunt invite code shared into the app. */
     private var sharedCode by mutableStateOf<String?>(null)
 
+    /** A house to open (tapped notification). */
+    private var openHouse by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) handleShare(intent)
+        if (savedInstanceState == null) {
+            handleShare(intent)
+            openHouse = intent?.getStringExtra(Notify.EXTRA_HOUSE)
+        }
         setContent {
             HouseHuntTheme {
                 App(
                     sharedUrl = sharedUrl,
                     sharedCode = sharedCode,
-                    onSharedHandled = { sharedUrl = null; sharedCode = null },
+                    openHouse = openHouse,
+                    onSharedHandled = { sharedUrl = null; sharedCode = null; openHouse = null },
                 )
             }
         }
@@ -50,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
+        intent.getStringExtra(Notify.EXTRA_HOUSE)?.let { openHouse = it }
     }
 
     private fun handleShare(intent: Intent?) {
@@ -66,14 +82,26 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun App(sharedUrl: String?, sharedCode: String?, onSharedHandled: () -> Unit) {
+private fun App(sharedUrl: String?, sharedCode: String?, openHouse: String?, onSharedHandled: () -> Unit) {
     val vm: HouseViewModel = viewModel()
     val nav = rememberNavController()
     // Guard against double taps popping the last screen.
     val back: () -> Unit = { if (nav.previousBackStackEntry != null) nav.popBackStack() }
 
-    LaunchedEffect(sharedUrl, sharedCode) {
+    // Ask once for permission to show notifications (new houses, visit reminders).
+    val context = LocalContext.current
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("hunt", android.content.Context.MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !Notify.allowed(context) && !prefs.getBoolean("askedNotify", false)) {
+            prefs.edit().putBoolean("askedNotify", true).apply()
+            askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(sharedUrl, sharedCode, openHouse) {
         when {
+            openHouse != null -> nav.navigate("detail/$openHouse")
             sharedCode != null -> nav.navigate("hunt?code=${Uri.encode(sharedCode)}")
             sharedUrl != null -> nav.navigate("edit/new?url=${Uri.encode(sharedUrl)}")
             else -> return@LaunchedEffect
@@ -88,6 +116,17 @@ private fun App(sharedUrl: String?, sharedCode: String?, onSharedHandled: () -> 
                 onOpen = { id -> nav.navigate("detail/$id") },
                 onAdd = { nav.navigate("edit/new") },
                 onHunt = { nav.navigate("hunt") },
+                onPlaces = { nav.navigate("places") },
+                onCompare = { ids -> nav.navigate("compare/${ids.joinToString(",")}") },
+            )
+        }
+        composable("places") { PlacesScreen(vm = vm, onBack = back) }
+        composable("compare/{ids}") { entry ->
+            CompareScreen(
+                vm = vm,
+                ids = entry.arguments?.getString("ids").orEmpty().split(",").filter { it.isNotBlank() },
+                onBack = back,
+                onOpen = { id -> nav.navigate("detail/$id") },
             )
         }
         composable(
@@ -109,6 +148,7 @@ private fun App(sharedUrl: String?, sharedCode: String?, onSharedHandled: () -> 
                 id = id,
                 onBack = back,
                 onEdit = { nav.navigate("edit/$id") },
+                onPlaces = { nav.navigate("places") },
             )
         }
         composable(

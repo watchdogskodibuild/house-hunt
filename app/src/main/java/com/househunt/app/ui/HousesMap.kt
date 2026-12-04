@@ -42,6 +42,7 @@ fun HousesMap(
     houses: List<House>,
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
+    extraPins: List<com.househunt.app.data.Place> = emptyList(),
     onOpen: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -102,17 +103,30 @@ fun HousesMap(
                     },
                 )
             }
-            val key = located.joinToString { "${it.id}:${it.lat}:${it.lng}" }
+            // Our important places, as brass pins with their name.
+            extraPins.forEach { p ->
+                mv.overlays.add(
+                    Marker(mv).apply {
+                        position = GeoPoint(p.lat, p.lng)
+                        icon = BitmapDrawable(mv.resources, labelPin(mv.context, "📍 " + p.name, Palette.Brass.toArgb()))
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        title = p.name
+                        setOnMarkerClickListener { _, _ -> true }
+                    },
+                )
+            }
+            val points = located.map { GeoPoint(it.lat!!, it.lng!!) } + extraPins.map { GeoPoint(it.lat, it.lng) }
+            val key = located.joinToString { "${it.id}:${it.lat}:${it.lng}" } + extraPins.joinToString { it.id }
             if (key != fit.key) {
                 fit.key = key
                 mv.post {
                     when {
-                        located.size == 1 -> {
+                        points.size == 1 -> {
                             mv.controller.setZoom(16.0)
-                            mv.controller.setCenter(GeoPoint(located[0].lat!!, located[0].lng!!))
+                            mv.controller.setCenter(points[0])
                         }
-                        located.size > 1 -> {
-                            val box = BoundingBox.fromGeoPoints(located.map { GeoPoint(it.lat!!, it.lng!!) })
+                        points.size > 1 -> {
+                            val box = BoundingBox.fromGeoPoints(points)
                             mv.zoomToBoundingBox(box.increaseByScale(1.4f), false, 80)
                         }
                     }
@@ -125,13 +139,16 @@ fun HousesMap(
 
 /** A small price tag pin: ink for houses we're considering, red for favorites, grey for "not for us". */
 private fun pinBitmap(context: Context, h: House): Bitmap {
-    val d = context.resources.displayMetrics.density
-    val text = shortPrice(h.price)
     val bg = when {
         h.status == HouseStatus.NOT_FOR_ME -> 0xFF8C98A5.toInt()
         h.favorite -> Palette.Heart.toArgb()
         else -> Palette.Ink.toArgb()
     }
+    return labelPin(context, shortPrice(h.price), bg)
+}
+
+private fun labelPin(context: Context, text: String, bg: Int): Bitmap {
+    val d = context.resources.displayMetrics.density
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.WHITE
         textSize = 13 * d

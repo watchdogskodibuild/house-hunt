@@ -88,6 +88,7 @@ fun HouseDetailScreen(
     id: String,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onPlaces: () -> Unit = {},
 ) {
     val houses by vm.houses.collectAsStateWithLifecycle()
     val house = houses.firstOrNull { it.id == id }
@@ -97,6 +98,8 @@ fun HouseDetailScreen(
     var shareMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
     var fixLocation by remember { mutableStateOf(false) }
+    var recheckUrl by remember { mutableStateOf<String?>(null) }
+    var recheckResult by remember { mutableStateOf<String?>(null) }
 
     if (house == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
@@ -226,6 +229,9 @@ fun HouseDetailScreen(
                         }
                     }
 
+                    VisitSection(house, vm)
+                    FeaturesSection(house, vm)
+
                     // Contact
                     if (house.ownerName.isNotBlank() || house.ownerPhone.isNotBlank()) {
                         Section("איש קשר") {
@@ -270,6 +276,12 @@ fun HouseDetailScreen(
                             }
                         }
                     }
+
+                    CommentsSection(house, vm)
+                    CostSection(house, vm)
+                    PriceHistorySection(house, onRecheck = house.links.firstOrNull()?.let { link -> { recheckUrl = link } })
+                    DistancesSection(house, vm, onPlaces)
+                    DocumentsSection(house, vm)
 
                     if (house.notes.isNotBlank()) {
                         Section("הערות") { Text(house.notes, style = MaterialTheme.typography.bodyLarge) }
@@ -334,6 +346,34 @@ fun HouseDetailScreen(
                 }
             }
         }
+    }
+
+    recheckUrl?.let { url ->
+        ListingImportDialog(
+            url = url,
+            onResult = { data ->
+                recheckUrl = null
+                val now = data.price
+                recheckResult = when {
+                    now == null -> "לא מצאנו מחיר במודעה. אולי היא הוסרה."
+                    now == house.price -> "המחיר לא השתנה: ${formatPrice(now)}."
+                    else -> {
+                        vm.save(house.copy(price = now))
+                        val diff = now - (house.price ?: now)
+                        "המחיר עודכן ל־${formatPrice(now)}" + if (house.price != null) " (${if (diff < 0) "ירד" else "עלה"} ב־${formatPrice(kotlin.math.abs(diff))})." else "."
+                    }
+                }
+            },
+            onDismiss = { recheckUrl = null },
+        )
+    }
+    recheckResult?.let { msg ->
+        AlertDialog(
+            onDismissRequest = { recheckResult = null },
+            title = { Text("בדיקת מחיר") },
+            text = { Text(msg) },
+            confirmButton = { TextButton(onClick = { recheckResult = null }) { Text("סגירה") } },
+        )
     }
 
     if (fixLocation) {
