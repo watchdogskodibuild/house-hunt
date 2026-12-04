@@ -123,6 +123,9 @@ main { max-width: 1440px; margin: 0 auto; padding: 22px 28px 80px; }
 .fchip.yes { border-color: #2E9D5B; background: rgba(46,157,91,.12); color: #2E9D5B; }
 .fchip.no { border-color: rgba(192,57,43,.6); background: rgba(192,57,43,.08); color: #C0392B; }
 .fchip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.fchip.fadd { border-color: var(--ink); color: var(--ink); font-weight: 600; background: rgba(31,58,95,.06); }
+.fwrap { display: inline-flex; align-items: center; }
+.frm { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 0 4px; cursor: pointer; }
 .frow { display: flex; flex-wrap: wrap; gap: 8px; }
 .cost-row { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .cost-row.total { font-weight: 700; border-top: 1px solid var(--line); padding-top: 8px; }
@@ -346,13 +349,13 @@ function firestoreStore() {
       unsubs.push(onSnapshot(doc(db, "hunts", c), (d) => {
         const data = d.data() || {};
         onMembers([...new Set(Object.values(data.members || {}).filter(Boolean))]);
-        onMeta({ places: data.places || [], cost: data.cost || null });
+        onMeta({ places: data.places || [], cost: data.cost || null, custom: data.customFeatures || [] });
       }, onError));
       unsubs.push(onSnapshot(collection(db, "hunts", c, "comments"), (snap) => {
         onComments(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
       }, () => {}));
     },
-    async saveMeta(places, cost) { await setDoc(doc(db, "hunts", code), { places, cost, metaAt: Date.now() }, { merge: true }); },
+    async saveMeta(places, cost, custom) { await setDoc(doc(db, "hunts", code), { places, cost, customFeatures: custom || [], metaAt: Date.now() }, { merge: true }); },
     async addComment(c) { await setDoc(doc(db, "hunts", code, "comments", c.id), { house: c.house, by: c.by, at: c.at, text: c.text }); },
     async deleteComment(id) { await deleteDoc(doc(db, "hunts", code, "comments", id)); },
     // Documents are stored in ~700 KB pieces (a shared record holds at most 1 MB), like the app does.
@@ -435,7 +438,7 @@ function demoStore() {
       onMeta({ places: demoPlaces, cost: { equity: 900000, rate: 4.8, years: 25, singleHome: true, lawyerPct: 0.5, brokerPct: 2 } });
       onComments(comments);
     },
-    async saveMeta(places, cost) { demoPlaces = places; metaCb({ places, cost }); },
+    async saveMeta(places, cost, custom) { demoPlaces = places; metaCb({ places, cost, custom }); },
     async addComment(c) { comments = [...comments, c]; commentCb(comments); },
     async deleteComment(id) { comments = comments.filter((c) => c.id !== id); commentCb(comments); },
     async uploadDoc(file) { const f = { id: uid4(), name: file.name, mime: file.type, size: file.size }; docs[f.id] = file; return f; },
@@ -470,7 +473,10 @@ const FEATURES = [["mamad", "ממ״ד"], ["parking", "חניה"], ["elevator", "
 const CHECKS = [["light", "תאורה טבעית טובה"], ["aspect", "כיווני אוויר טובים"], ["quiet", "שקט"], ["noDamp", "בלי רטיבות או עובש"], ["noCracks", "בלי סדקים"],
   ["water", "לחץ מים טוב"], ["condition", "מצב כללי טוב"], ["neighbors", "שכנים נעימים"], ["streetParking", "קל לחנות ברחוב"], ["shops", "קרוב לחנויות"],
   ["schools", "קרוב לבתי ספר וגנים"], ["transit", "תחבורה ציבורית קרובה"]];
-const featLabel = (k) => ([...FEATURES, ...CHECKS].find((f) => f[0] === k) || [k, k])[1];
+const allProps = () => [...FEATURES, ...S.custom.filter((c) => c.group !== "checks").map((c) => [c.key, c.label])];
+const allChecks = () => [...CHECKS, ...S.custom.filter((c) => c.group === "checks").map((c) => [c.key, c.label])];
+const featLabel = (k) => ([...allProps(), ...allChecks()].find((f) => f[0] === k) || [k, k])[1];
+const saveMeta = (patch = {}) => store.saveMeta(patch.places ?? S.places, patch.cost ?? (S.cost || DEFAULT_COST), patch.custom ?? S.custom);
 const DEFAULT_COST = { equity: 0, rate: 4.8, years: 25, singleHome: true, lawyerPct: 0.5, brokerPct: 2 };
 const VAT = 0.18, BRACKETS_YEAR = 2026;
 // Purchase tax 2026: each rate applies only to the slice of the price inside its bracket.
@@ -512,7 +518,7 @@ function refreshOpenDrawer() { if (drawerHooks) Object.values(drawerHooks).forEa
 const demo = new URLSearchParams(location.search).has("demo");
 const store = demo ? demoStore() : firestoreStore();
 const S = {
-  houses: [], members: [], places: [], cost: null, comments: [], need: [], distPlace: "", distMax: 0, compare: null,
+  houses: [], members: [], places: [], cost: null, custom: [], comments: [], need: [], distPlace: "", distMax: 0, compare: null,
   q: "", filter: "ALL", city: "", hood: "", sort: localStorage.getItem("hh.sort") || "new",
   view: localStorage.getItem("hh.view") || "grid", tableSort: null,
   name: localStorage.getItem("hh.name") || "", code: localStorage.getItem("hh.code") || null,
@@ -533,7 +539,7 @@ async function enter(code) {
   $("#join").classList.add("hidden"); $("#app").classList.remove("hidden");
   store.listen(code, (hs) => { S.houses = hs; render(); setTimeout(locateMissing, 1500); }, (m) => { S.members = m; renderPeople(); }, (e) => {
     console.error(e); toast(e.code === "permission-denied" ? "אין גישה לחיפוש הזה" : "בעיה בחיבור");
-  }, (meta) => { S.places = meta.places || []; S.cost = { ...DEFAULT_COST, ...(meta.cost || {}) }; render(); refreshOpenDrawer(); },
+  }, (meta) => { S.places = meta.places || []; S.cost = { ...DEFAULT_COST, ...(meta.cost || {}) }; S.custom = meta.custom || []; render(); refreshOpenDrawer(); },
   (cs) => { S.comments = cs.sort((a, b) => a.at - b.at); refreshOpenDrawer(); });
   if (pendingAdd) { const p = pendingAdd; pendingAdd = null; openDrawer(null, p); }
 }
@@ -921,7 +927,7 @@ function openDrawer(house, imported) {
       </div>
       <div class="panel">
         <h3>מאפיינים ובדיקות</h3>
-        <p class="meta" style="margin:0">לחיצה מסמנת ✓ יש, לחיצה נוספת ✗ אין, ושלישית מבטלת.</p>
+        <p class="meta" style="margin:0">לחיצה מסמנת ✓ יש, לחיצה נוספת ✗ אין, ושלישית מבטלת. ב־+ מוסיפים משהו משלכם, והוא יופיע בכל הבתים.</p>
         <b style="font-size:14px">הנכס</b><div class="frow" id="d-feat"></div>
         <b style="font-size:14px">מה בדקנו בביקור</b><div class="frow" id="d-checks"></div>
       </div>
@@ -1120,9 +1126,30 @@ function openDrawer(house, imported) {
   // ---- Features (tap: unknown → yes → no → unknown) ----
   function renderFeatures() {
     const f = h.features || {};
-    const chipsFor = (list) => list.map(([k, l]) => `<button class="fchip ${f[k] || ""}" data-feat="${k}">${f[k] === "yes" ? "✓ " : f[k] === "no" ? "✗ " : ""}${l}</button>`).join("");
-    $("#d-feat").innerHTML = chipsFor(FEATURES);
-    $("#d-checks").innerHTML = chipsFor(CHECKS);
+    const mine = new Set(S.custom.map((c) => c.key));
+    const chipsFor = (list, group) => list.map(([k, l]) => `<span class="fwrap"><button class="fchip ${f[k] || ""}" data-feat="${esc(k)}">${f[k] === "yes" ? "✓ " : f[k] === "no" ? "✗ " : ""}${esc(l)}</button>${mine.has(k) ? `<button class="frm" data-frm="${esc(k)}" title="הסרת האפשרות מכל הבתים" aria-label="הסרת ${esc(l)}">✕</button>` : ""}</span>`).join("")
+      + `<button class="fchip fadd" data-fadd="${group}">+ הוספה</button>`;
+    $("#d-feat").innerHTML = chipsFor(allProps(), "property");
+    $("#d-checks").innerHTML = chipsFor(allChecks(), "checks");
+    ov.querySelectorAll("[data-fadd]").forEach((b) => (b.onclick = async () => {
+      const label = (prompt(b.dataset.fadd === "checks" ? "בדיקה חדשה לביקור (תופיע בכל הבתים):" : "מאפיין חדש (יופיע בכל הבתים):") || "").trim();
+      if (!label) return;
+      let key = [...allProps(), ...allChecks()].find((x) => x[1] === label)?.[0];
+      if (!key) {
+        key = "c_" + uid4().replace(/-/g, "").slice(0, 8);
+        S.custom = [...S.custom, { key, label, group: b.dataset.fadd }];
+        await saveMeta().catch(() => toast("השמירה נכשלה"));
+      }
+      h.features = { ...(h.features || {}), [key]: "yes" };
+      renderFeatures();
+    }));
+    ov.querySelectorAll("[data-frm]").forEach((b) => (b.onclick = async () => {
+      const c = S.custom.find((x) => x.key === b.dataset.frm);
+      if (!c || !confirm(`להסיר את ״${c.label}״ מכל הבתים ולכל מי שבחיפוש?`)) return;
+      S.custom = S.custom.filter((x) => x.key !== c.key);
+      await saveMeta().catch(() => toast("השמירה נכשלה"));
+      renderFeatures();
+    }));
     ov.querySelectorAll("[data-feat]").forEach((b) => (b.onclick = () => {
       const k = b.dataset.feat, cur = (h.features || {})[k];
       h.features = { ...(h.features || {}) };
@@ -1217,7 +1244,7 @@ function openDrawer(house, imported) {
     }
   };
   renderVisit(); renderFeatures(); renderComments(); renderCost(); renderHistory(); renderDist(); renderDocs();
-  drawerHooks = { renderComments, renderCost, renderDist };
+  drawerHooks = { renderComments, renderCost, renderDist, renderFeatures };
 
   // Location: mini map + Google Maps / Waze, and fixing the pin by hand
   const mm = $("#d-minimap");
@@ -1362,7 +1389,7 @@ async function openSettings() {
     $("#s-places").innerHTML = S.places.map((p) => `<div class="cost-row"><span>📍 ${esc(p.name)}</span><button class="btn small" data-prm="${esc(p.id)}">הסרה</button></div>`).join("");
     document.querySelectorAll("[data-prm]").forEach((b) => (b.onclick = async () => {
       S.places = S.places.filter((p) => p.id !== b.dataset.prm);
-      await store.saveMeta(S.places, S.cost || DEFAULT_COST); drawPlaces(); render();
+      await saveMeta(); drawPlaces(); render();
     }));
   };
   drawPlaces();
@@ -1378,7 +1405,7 @@ async function openSettings() {
     }
     if (!pt) return toast("לא מצאנו את המקום. נסו כתובת מלאה עם עיר, או קישור מגוגל מפות.");
     S.places = [...S.places, { id: uid4(), name, lat: pt.lat, lng: pt.lng }];
-    await store.saveMeta(S.places, S.cost || DEFAULT_COST).catch(() => toast("השמירה נכשלה"));
+    await saveMeta().catch(() => toast("השמירה נכשלה"));
     $("#s-pname").value = ""; $("#s-pwhere").value = ""; drawPlaces(); render();
   };
   $("#s-cost").onclick = openCostSettings;
@@ -1413,12 +1440,12 @@ function openFilters() {
   const need = new Set(S.need);
   let pid = curPlace()?.id || "", max = S.distMax;
   const ov = modal("סינון", `
-    <div class="panel"><h3>רק בתים שיש בהם</h3><div class="frow" id="f-need"></div></div>
+    <div class="panel"><h3>רק בתים שסימנתם בהם ✓</h3><div class="frow" id="f-need"></div></div>
     <div class="panel"><h3>מרחק מקסימלי</h3>${S.places.length ? `<div class="frow" id="f-place"></div><div class="frow" id="f-max"></div>`
       : `<p class="meta" style="margin:0">הוסיפו מקומות חשובים בהגדרות כדי לסנן לפי מרחק.</p>`}</div>
     <div class="row"><button class="btn primary" id="f-apply">הצגה</button><button class="btn" id="f-clear">ניקוי</button></div>`);
   const draw = () => {
-    $("#f-need").innerHTML = FEATURES.map(([k, l]) => `<button class="fchip${need.has(k) ? " on" : ""}" data-n="${k}">${l}</button>`).join("");
+    $("#f-need").innerHTML = [...allProps(), ...allChecks()].map(([k, l]) => `<button class="fchip${need.has(k) ? " on" : ""}" data-n="${k}">${l}</button>`).join("");
     ov.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { need.has(b.dataset.n) ? need.delete(b.dataset.n) : need.add(b.dataset.n); draw(); }));
     if (S.places.length) {
       $("#f-place").innerHTML = S.places.map((p) => `<button class="fchip${p.id === pid ? " on" : ""}" data-p="${esc(p.id)}">מ${esc(p.name)}</button>`).join("");
@@ -1456,10 +1483,10 @@ function openCompare(ids) {
   if (S.places.length) { group("מרחקים"); S.places.forEach((p) => num("מ" + esc(p.name), (h) => distTo(h, p), true, fmtKm)); }
   const fv = (h, k) => ({ yes: "✓ יש", no: "✗ אין" }[(h.features || {})[k]] || "");
   group("מאפיינים");
-  FEATURES.forEach(([k, l]) => { if (hs.some((h) => (h.features || {})[k])) txt(l, (h) => fv(h, k), (h) => (h.features || {})[k] === "yes"); });
-  if (hs.some((h) => CHECKS.some(([k]) => (h.features || {})[k]))) {
+  allProps().forEach(([k, l]) => { if (hs.some((h) => (h.features || {})[k])) txt(esc(l), (h) => fv(h, k), (h) => (h.features || {})[k] === "yes"); });
+  if (hs.some((h) => allChecks().some(([k]) => (h.features || {})[k]))) {
     group("מה ראינו בביקור");
-    CHECKS.forEach(([k, l]) => { if (hs.some((h) => (h.features || {})[k])) txt(l, (h) => fv(h, k), (h) => (h.features || {})[k] === "yes"); });
+    allChecks().forEach(([k, l]) => { if (hs.some((h) => (h.features || {})[k])) txt(esc(l), (h) => fv(h, k), (h) => (h.features || {})[k] === "yes"); });
   }
   const ov = modal("השוואת בתים", `<div class="table-wrap"><table class="cmp-table"><thead><tr><th></th>${hs.map((h) =>
     `<th style="min-width:180px"><div class="g" style="aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:var(--ink-soft)"><img alt="" data-ph="${esc(h.id)}" style="width:100%;height:100%;object-fit:cover"></div><button class="btn small" data-go="${esc(h.id)}" style="margin-top:6px">${esc(displayName(h))}</button></th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`, true);
@@ -1479,7 +1506,7 @@ function openCostSettings() {
   $("#k-save").onclick = async () => {
     const n = (id, d) => { const v = parseFloat($(id).value); return isNaN(v) ? d : v; };
     const cost = { equity: Math.round(n("#k-eq", 0)), rate: n("#k-rate", c.rate), years: Math.round(n("#k-years", c.years)), lawyerPct: n("#k-law", c.lawyerPct), brokerPct: n("#k-brk", c.brokerPct), singleHome: $("#k-single").checked };
-    await store.saveMeta(S.places, cost).catch(() => toast("השמירה נכשלה"));
+    await saveMeta({ cost }).catch(() => toast("השמירה נכשלה"));
     S.cost = cost; toast("נשמר"); closeOverlay(); render();
   };
 }

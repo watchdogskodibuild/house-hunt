@@ -33,7 +33,7 @@ sealed interface LocalChange {
     data class Deleted(val house: House) : LocalChange
     data class CommentAdded(val comment: Comment) : LocalChange
     data class CommentDeleted(val comment: Comment) : LocalChange
-    data class MetaChanged(val places: List<Place>, val cost: CostSettings, val at: Long) : LocalChange
+    data class MetaChanged(val places: List<Place>, val cost: CostSettings, val custom: List<CustomFeature>, val at: Long) : LocalChange
 }
 
 /**
@@ -56,6 +56,9 @@ class HouseRepository(private val context: Context) {
 
     private val _cost = MutableStateFlow(CostSettings())
     val cost: StateFlow<CostSettings> = _cost.asStateFlow()
+
+    private val _custom = MutableStateFlow<List<CustomFeature>>(emptyList())
+    val custom: StateFlow<List<CustomFeature>> = _custom.asStateFlow()
 
     /** When places/cost settings last changed, to settle which side wins when syncing. */
     var metaAt: Long = 0L
@@ -87,6 +90,8 @@ class HouseRepository(private val context: Context) {
                 val a = o.optJSONArray("places") ?: JSONArray()
                 _places.value = (0 until a.length()).map { Place.fromJson(a.getJSONObject(it)) }
                 _cost.value = CostSettings.fromJson(o.optJSONObject("cost"))
+                val c = o.optJSONArray("custom") ?: JSONArray()
+                _custom.value = (0 until c.length()).map { CustomFeature.fromJson(c.getJSONObject(it)) }
                 metaAt = o.optLong("at")
             }
         }
@@ -235,22 +240,24 @@ class HouseRepository(private val context: Context) {
 
     // ---------- Places + cost settings ----------
 
-    suspend fun setMeta(places: List<Place>, cost: CostSettings) {
+    suspend fun setMeta(places: List<Place> = _places.value, cost: CostSettings = _cost.value, custom: List<CustomFeature> = _custom.value) {
         val at = System.currentTimeMillis()
-        withContext(Dispatchers.IO) { mutex.withLock { saveMeta(places, cost, at) } }
-        onLocalChange?.invoke(LocalChange.MetaChanged(places, cost, at))
+        withContext(Dispatchers.IO) { mutex.withLock { saveMeta(places, cost, custom, at) } }
+        onLocalChange?.invoke(LocalChange.MetaChanged(places, cost, custom, at))
     }
 
-    suspend fun applyRemoteMeta(places: List<Place>, cost: CostSettings, at: Long) = withContext(Dispatchers.IO) {
-        mutex.withLock { if (at > metaAt) saveMeta(places, cost, at) }
+    suspend fun applyRemoteMeta(places: List<Place>, cost: CostSettings, custom: List<CustomFeature>, at: Long) = withContext(Dispatchers.IO) {
+        mutex.withLock { if (at > metaAt) saveMeta(places, cost, custom, at) }
     }
 
-    private fun saveMeta(places: List<Place>, cost: CostSettings, at: Long) {
+    private fun saveMeta(places: List<Place>, cost: CostSettings, custom: List<CustomFeature>, at: Long) {
         metaFile.writeText(
-            org.json.JSONObject().put("places", JSONArray(places.map { it.toJson() })).put("cost", cost.toJson()).put("at", at).toString(),
+            org.json.JSONObject().put("places", JSONArray(places.map { it.toJson() })).put("cost", cost.toJson())
+                .put("custom", JSONArray(custom.map { it.toJson() })).put("at", at).toString(),
         )
         _places.value = places
         _cost.value = cost
+        _custom.value = custom
         metaAt = at
     }
 
@@ -299,11 +306,17 @@ class HouseRepository(private val context: Context) {
                 changed.forEach { write(it, emptyList()) }
                 val newComments = comments.filter { c -> _comments.value.none { it.id == c.id } }
                 if (newComments.isNotEmpty()) saveComments((_comments.value + newComments).sortedBy { it.at })
-                if (meta != null && _places.value.isEmpty()) {
+                if (meta != null && _places.value.isEmpty() && _custom.value.isEmpty()) {
                     runCatching {
                         val o = org.json.JSONObject(meta)
                         val a = o.optJSONArray("places") ?: JSONArray()
-                        saveMeta((0 until a.length()).map { Place.fromJson(a.getJSONObject(it)) }, CostSettings.fromJson(o.optJSONObject("cost")), System.currentTimeMillis())
+                        val c = o.optJSONArray("custom") ?: JSONArray()
+                        saveMeta(
+                            (0 until a.length()).map { Place.fromJson(a.getJSONObject(it)) },
+                            CostSettings.fromJson(o.optJSONObject("cost")),
+                            (0 until c.length()).map { CustomFeature.fromJson(c.getJSONObject(it)) },
+                            System.currentTimeMillis(),
+                        )
                     }
                 }
                 changed to newComments
@@ -312,7 +325,7 @@ class HouseRepository(private val context: Context) {
         // Share restored items with the hunt.
         changed.first.forEach { onLocalChange?.invoke(LocalChange.Saved(it, emptyList())) }
         changed.second.forEach { onLocalChange?.invoke(LocalChange.CommentAdded(it)) }
-        if (_places.value.isNotEmpty()) onLocalChange?.invoke(LocalChange.MetaChanged(_places.value, _cost.value, metaAt))
+        if (_places.value.isNotEmpty() || _custom.value.isNotEmpty()) onLocalChange?.invoke(LocalChange.MetaChanged(_places.value, _cost.value, _custom.value, metaAt))
         return changed.first.size
     }
 

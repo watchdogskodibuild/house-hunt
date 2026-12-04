@@ -54,7 +54,28 @@ object Features {
         "transit" to "תחבורה ציבורית קרובה",
     )
     val all = property + checks
-    fun label(key: String) = all.firstOrNull { it.first == key }?.second ?: key
+    fun label(key: String, custom: List<CustomFeature> = emptyList()) =
+        all.firstOrNull { it.first == key }?.second ?: custom.firstOrNull { it.key == key }?.label ?: key
+
+    /** Built-in items plus the ones we added ourselves, for one group. */
+    fun property(custom: List<CustomFeature>) = property + custom.filter { it.group == CustomFeature.PROPERTY }.map { it.key to it.label }
+    fun checks(custom: List<CustomFeature>) = checks + custom.filter { it.group == CustomFeature.CHECKS }.map { it.key to it.label }
+}
+
+/** A feature or visit check the hunt added itself (shared, shows on every house). */
+data class CustomFeature(val key: String, val label: String, val group: String) {
+    fun toJson(): JSONObject = JSONObject().put("key", key).put("label", label).put("group", group)
+    fun toMap(): Map<String, Any?> = mapOf("key" to key, "label" to label, "group" to group)
+
+    companion object {
+        const val PROPERTY = "property"
+        const val CHECKS = "checks"
+        fun fromJson(o: JSONObject) = CustomFeature(o.optString("key"), o.optString("label"), o.optString("group", PROPERTY))
+        fun fromMap(m: Map<*, *>): CustomFeature? {
+            val key = m["key"] as? String ?: return null
+            return CustomFeature(key, m["label"] as? String ?: key, m["group"] as? String ?: PROPERTY)
+        }
+    }
 }
 
 data class House(

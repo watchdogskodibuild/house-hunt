@@ -135,6 +135,7 @@ fun HouseListScreen(
     var hoodFilter by rememberSaveable { mutableStateOf("") }
     var mapMode by rememberSaveable { mutableStateOf(false) }
     val places by vm.places.collectAsStateWithLifecycle()
+    val custom by vm.custom.collectAsStateWithLifecycle()
     // Extra filters: required features (comma separated keys) and max distance from one of our places.
     var featureFilter by rememberSaveable { mutableStateOf("") }
     var distPlaceId by rememberSaveable { mutableStateOf("") }
@@ -494,6 +495,7 @@ fun HouseListScreen(
     if (filtersOpen) {
         FiltersDialog(
             required = requiredFeatures,
+            options = com.househunt.app.data.Features.property(custom) + com.househunt.app.data.Features.checks(custom),
             places = places,
             placeId = distPlaceId,
             maxKm = distMax,
@@ -533,6 +535,7 @@ private fun UpcomingVisits(list: List<House>, onOpen: (String) -> Unit) {
 @Composable
 private fun FiltersDialog(
     required: List<String>,
+    options: List<Pair<String, String>>,
     places: List<com.househunt.app.data.Place>,
     placeId: String,
     maxKm: Int,
@@ -548,9 +551,9 @@ private fun FiltersDialog(
         title = { Text("סינון") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("רק בתים שיש בהם:", style = MaterialTheme.typography.titleSmall)
+                Text("רק בתים שסימנתם בהם ✓:", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    com.househunt.app.data.Features.property.forEach { (key, label) ->
+                    options.forEach { (key, label) ->
                         val on = key in chosen
                         FilterChip(selected = on, onClick = { if (on) chosen.remove(key) else chosen.add(key) }, label = { Text(label) })
                     }

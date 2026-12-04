@@ -65,6 +65,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.househunt.app.HouseViewModel
 import com.househunt.app.data.Costs
 import com.househunt.app.data.CostSettings
+import com.househunt.app.data.CustomFeature
 import com.househunt.app.data.Features
 import com.househunt.app.data.House
 import com.househunt.app.data.HouseStatus
@@ -98,17 +99,92 @@ fun DetailCard(title: String, action: (@Composable () -> Unit)? = null, content:
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FeaturesSection(house: House, vm: HouseViewModel) {
+    val custom by vm.custom.collectAsStateWithLifecycle()
+    var addTo by remember { mutableStateOf<String?>(null) }
+    var toRemove by remember { mutableStateOf<com.househunt.app.data.CustomFeature?>(null) }
     DetailCard("מאפיינים ובדיקות") {
-        Text("לחיצה מסמנת ✓ יש, לחיצה נוספת ✗ אין, ושלישית מבטלת.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FeatureGroup("הנכס", Features.property, house, vm)
+        Text(
+            "לחיצה מסמנת ✓ יש, לחיצה נוספת ✗ אין, ושלישית מבטלת. ב־+ מוסיפים משהו משלכם, והוא יופיע בכל הבתים.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FeatureGroup("הנכס", Features.property(custom), house, vm, custom, onAdd = { addTo = CustomFeature.PROPERTY }, onRemove = { toRemove = it })
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        FeatureGroup("מה בדקנו בביקור", Features.checks, house, vm)
+        FeatureGroup("מה בדקנו בביקור", Features.checks(custom), house, vm, custom, onAdd = { addTo = CustomFeature.CHECKS }, onRemove = { toRemove = it })
+    }
+    addTo?.let { group ->
+        AddFeatureDialog(
+            group = group,
+            onAdd = { label, mark ->
+                val key = vm.addCustomFeature(label, group)
+                // Mark it on this house right away (as "yes" by default).
+                if (mark != null) {
+                    val current = vm.house(house.id) ?: house
+                    vm.save(current.copy(features = current.features + (key to mark)))
+                }
+                addTo = null
+            },
+            onDismiss = { addTo = null },
+        )
+    }
+    toRemove?.let { f ->
+        AlertDialog(
+            onDismissRequest = { toRemove = null },
+            title = { Text("להסיר את ״${f.label}״?") },
+            text = { Text("האפשרות תוסר מכל הבתים ולכל מי שבחיפוש. אפשר להוסיף אותה שוב בכל זמן.") },
+            confirmButton = { TextButton(onClick = { vm.removeCustomFeature(f.key); toRemove = null }) { Text("הסרה", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { toRemove = null }) { Text("ביטול") } },
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FeatureGroup(title: String, items: List<Pair<String, String>>, house: House, vm: HouseViewModel) {
+private fun AddFeatureDialog(group: String, onAdd: (String, String?) -> Unit, onDismiss: () -> Unit) {
+    var label by remember { mutableStateOf("") }
+    var mark by remember { mutableStateOf<String?>("yes") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (group == CustomFeature.CHECKS) "בדיקה חדשה לביקור" else "מאפיין חדש") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text(if (group == CustomFeature.CHECKS) "למשל ״אין ריח של עובש בממ״ד״" else "למשל ״יחידת הורים״, ״בריכה״") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text("בבית הזה:", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("yes" to "✓ יש", "no" to "✗ אין", null to "לא סימנתי").forEach { (v, t) ->
+                        Surface(
+                            onClick = { mark = v },
+                            shape = RoundedCornerShape(50),
+                            color = if (mark == v) Palette.Ink else Color.Transparent,
+                            contentColor = if (mark == v) Color.White else MaterialTheme.colorScheme.onSurface,
+                            border = BorderStroke(1.dp, if (mark == v) Palette.Ink else MaterialTheme.colorScheme.outlineVariant),
+                        ) { Text(t, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge) }
+                    }
+                }
+                Text("האפשרות תופיע בכל הבתים, אצל כל מי שבחיפוש.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAdd(label, mark) }, enabled = label.isNotBlank()) { Text("הוספה") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("ביטול") } },
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun FeatureGroup(
+    title: String,
+    items: List<Pair<String, String>>,
+    house: House,
+    vm: HouseViewModel,
+    custom: List<com.househunt.app.data.CustomFeature>,
+    onAdd: () -> Unit,
+    onRemove: (com.househunt.app.data.CustomFeature) -> Unit,
+) {
     val yes = items.count { house.features[it.first] == "yes" }
     val no = items.count { house.features[it.first] == "no" }
     Text("$title  ($yes ✓, $no ✗)", style = MaterialTheme.typography.titleSmall)
@@ -116,15 +192,20 @@ private fun FeatureGroup(title: String, items: List<Pair<String, String>>, house
         items.forEach { (key, label) ->
             val v = house.features[key]
             val next = when (v) { null -> "yes"; "yes" -> "no"; else -> null }
+            val mine = custom.firstOrNull { it.key == key }
             Surface(
-                onClick = {
-                    val f = house.features.toMutableMap()
-                    if (next == null) f.remove(key) else f[key] = next
-                    vm.save(house.copy(features = f))
-                },
                 shape = RoundedCornerShape(50),
                 color = when (v) { "yes" -> Green.copy(alpha = 0.14f); "no" -> Red.copy(alpha = 0.10f); else -> Color.Transparent },
                 border = BorderStroke(1.dp, when (v) { "yes" -> Green; "no" -> Red.copy(alpha = 0.6f); else -> MaterialTheme.colorScheme.outlineVariant }),
+                modifier = Modifier.clip(RoundedCornerShape(50)).combinedClickable(
+                    onClick = {
+                        val f = house.features.toMutableMap()
+                        if (next == null) f.remove(key) else f[key] = next
+                        vm.save(house.copy(features = f))
+                    },
+                    // Our own options can be removed with a long press.
+                    onLongClick = { if (mine != null) onRemove(mine) },
+                ),
             ) {
                 Text(
                     when (v) { "yes" -> "✓ $label"; "no" -> "✗ $label"; else -> label },
@@ -134,6 +215,19 @@ private fun FeatureGroup(title: String, items: List<Pair<String, String>>, house
                 )
             }
         }
+        // "+" adds our own item to this group
+        Surface(
+            onClick = onAdd,
+            shape = RoundedCornerShape(50),
+            color = Palette.Ink.copy(alpha = 0.08f),
+            contentColor = Palette.Ink,
+            border = BorderStroke(1.dp, Palette.Ink.copy(alpha = 0.4f)),
+        ) {
+            Text("+ הוספה", Modifier.padding(horizontal = 12.dp, vertical = 7.dp), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        }
+    }
+    if (custom.any { c -> items.any { it.first == c.key } }) {
+        Text("לחיצה ארוכה על אפשרות שהוספתם מסירה אותה.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

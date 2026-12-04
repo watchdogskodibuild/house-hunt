@@ -17,6 +17,7 @@ import com.google.firebase.firestore.SetOptions
 import com.househunt.app.BuildConfig
 import com.househunt.app.data.Comment
 import com.househunt.app.data.CostSettings
+import com.househunt.app.data.CustomFeature
 import com.househunt.app.data.House
 import com.househunt.app.data.HouseFile
 import com.househunt.app.data.Place
@@ -196,9 +197,10 @@ class HuntSync(
             if (remoteAt > repo.metaAt) {
                 val places = (snap?.get("places") as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Place::fromMap) }.orEmpty()
                 val cost = CostSettings.fromMap(snap?.get("cost") as? Map<*, *>)
-                scope.launch { repo.applyRemoteMeta(places, cost, remoteAt) }
+                val custom = (snap?.get("customFeatures") as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(CustomFeature::fromMap) }.orEmpty()
+                scope.launch { repo.applyRemoteMeta(places, cost, custom, remoteAt) }
             } else if (repo.metaAt > remoteAt && snap != null && !snap.metadata.hasPendingWrites()) {
-                pushMeta(code, repo.places.value, repo.cost.value, repo.metaAt)
+                pushMeta(code, repo.places.value, repo.cost.value, repo.custom.value, repo.metaAt)
             }
         }
 
@@ -359,13 +361,13 @@ class HuntSync(
                 runCatching { db.collection("hunts").document(code).collection("comments").document(change.comment.id).set(change.comment.toMap()).await() }
             is LocalChange.CommentDeleted ->
                 runCatching { db.collection("hunts").document(code).collection("comments").document(change.comment.id).delete().await() }
-            is LocalChange.MetaChanged -> pushMeta(code, change.places, change.cost, change.at)
+            is LocalChange.MetaChanged -> pushMeta(code, change.places, change.cost, change.custom, change.at)
         }
     }
 
-    private fun pushMeta(code: String, places: List<Place>, cost: CostSettings, at: Long) {
+    private fun pushMeta(code: String, places: List<Place>, cost: CostSettings, custom: List<CustomFeature>, at: Long) {
         db?.collection("hunts")?.document(code)?.set(
-            mapOf("places" to places.map { it.toMap() }, "cost" to cost.toMap(), "metaAt" to at),
+            mapOf("places" to places.map { it.toMap() }, "cost" to cost.toMap(), "customFeatures" to custom.map { it.toMap() }, "metaAt" to at),
             SetOptions.merge(),
         )
     }

@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import com.househunt.app.data.Backup
 import com.househunt.app.data.Comment
 import com.househunt.app.data.CostSettings
+import com.househunt.app.data.CustomFeature
 import com.househunt.app.data.House
 import com.househunt.app.data.HouseFile
 import com.househunt.app.data.Place
@@ -42,6 +43,7 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
     val comments: StateFlow<List<Comment>> = repo.comments
     val places: StateFlow<List<Place>> = repo.places
     val cost: StateFlow<CostSettings> = repo.cost
+    val custom: StateFlow<List<CustomFeature>> = repo.custom
     val syncState: StateFlow<SyncState> = sync.state
 
     var loaded by mutableStateOf(false)
@@ -150,11 +152,26 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Places and cost assumptions ----------
 
     fun savePlaces(list: List<Place>) {
-        viewModelScope.launch { repo.setMeta(list, repo.cost.value) }
+        viewModelScope.launch { repo.setMeta(places = list) }
     }
 
     fun saveCost(c: CostSettings) {
-        viewModelScope.launch { repo.setMeta(repo.places.value, c) }
+        viewModelScope.launch { repo.setMeta(cost = c) }
+    }
+
+    /** Adds our own feature/check; it shows as an option on every house. Returns its key. */
+    fun addCustomFeature(label: String, group: String): String {
+        val existing = (com.househunt.app.data.Features.all.map { it.first to it.second } + repo.custom.value.map { it.key to it.label })
+            .firstOrNull { it.second.trim() == label.trim() }
+        if (existing != null) return existing.first
+        val f = CustomFeature("c_" + java.util.UUID.randomUUID().toString().take(8), label.trim(), group)
+        viewModelScope.launch { repo.setMeta(custom = repo.custom.value + f) }
+        return f.key
+    }
+
+    /** Removes one of our own options from the list (houses keep their marks, they're just hidden). */
+    fun removeCustomFeature(key: String) {
+        viewModelScope.launch { repo.setMeta(custom = repo.custom.value.filterNot { it.key == key }) }
     }
 
     /** Finds an address for a new place. */
@@ -189,7 +206,7 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val dir = File(app.cacheDir, "exports").apply { mkdirs() }
         val f = File(dir, "House-Hunt.csv")
-        f.writeText("\uFEFF" + Backup.csv(houses.value, places.value), Charsets.UTF_8)
+        f.writeText("\uFEFF" + Backup.csv(houses.value, places.value, custom.value), Charsets.UTF_8)
         FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", f)
     }
 

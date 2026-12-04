@@ -48,6 +48,7 @@ fun CompareScreen(vm: HouseViewModel, ids: List<String>, onBack: () -> Unit, onO
     val all by vm.houses.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
     val cost by vm.cost.collectAsStateWithLifecycle()
+    val custom by vm.custom.collectAsStateWithLifecycle()
     val houses = ids.mapNotNull { id -> all.firstOrNull { it.id == id } }
     val colW = if (houses.size >= 3) 150.dp else 190.dp
 
@@ -115,12 +116,12 @@ fun CompareScreen(vm: HouseViewModel, ids: List<String>, onBack: () -> Unit, onO
                 }
             }
             Group("מאפיינים")
-            Features.property.forEach { (key, label) ->
+            Features.property(custom).forEach { (key, label) ->
                 if (houses.any { it.features.containsKey(key) }) TextRow(label, houses, colW, good = { it.features[key] == "yes" }) { featureText(it, key) }
             }
-            if (houses.any { h -> Features.checks.any { h.features.containsKey(it.first) } }) {
+            if (houses.any { h -> Features.checks(custom).any { h.features.containsKey(it.first) } }) {
                 Group("מה ראינו בביקור")
-                Features.checks.forEach { (key, label) ->
+                Features.checks(custom).forEach { (key, label) ->
                     if (houses.any { it.features.containsKey(key) }) TextRow(label, houses, colW, good = { it.features[key] == "yes" }) { featureText(it, key) }
                 }
             }

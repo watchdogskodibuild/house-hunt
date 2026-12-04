@@ -13,7 +13,7 @@ object Backup {
     private val dateTime = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.US)
     private val date = SimpleDateFormat("dd/MM/yyyy", Locale.US)
 
-    fun csv(houses: List<House>, places: List<Place>): String {
+    fun csv(houses: List<House>, places: List<Place>, custom: List<CustomFeature> = emptyList()): String {
         val head = listOf(
             "שם", "כתובת", "עיר / שכונה", "מחיר", "מחיר למ״ר", "חדרים", "מ״ר בנוי", "מגרש מ״ר", "קומה", "סטטוס", "דירוג", "מועדף",
             "יש", "אין", "ביקור", "בעלים", "טלפון", "קישור", "הערות", "נוסף על ידי", "נוסף בתאריך",
@@ -25,8 +25,8 @@ object Backup {
                 if (h.price != null && size != null && size > 0) (h.price / size).toLong().toString() else "",
                 h.rooms, h.sizeSqm, h.landSqm, h.floor, h.status.label, if (h.rating > 0) h.rating.toString() else "",
                 if (h.favorite) "כן" else "",
-                h.features.filterValues { it == "yes" }.keys.joinToString(", ") { Features.label(it) },
-                h.features.filterValues { it == "no" }.keys.joinToString(", ") { Features.label(it) },
+                h.features.filterValues { it == "yes" }.keys.joinToString(", ") { Features.label(it, custom) },
+                h.features.filterValues { it == "no" }.keys.joinToString(", ") { Features.label(it, custom) },
                 h.visitAt?.let { dateTime.format(Date(it)) }.orEmpty(),
                 h.ownerName, h.ownerPhone, h.links.firstOrNull().orEmpty(), h.notes, h.addedBy, date.format(Date(h.createdAt)),
             ) + places.map { p ->
