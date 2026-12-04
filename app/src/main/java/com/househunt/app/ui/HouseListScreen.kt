@@ -440,7 +440,7 @@ fun HouseListScreen(
                 HousesMap(
                     shown,
                     extraPins = places,
-                    Modifier
+                    modifier = Modifier
                         .padding(start = 16.dp, end = 16.dp, bottom = inner.calculateBottomPadding() + 16.dp)
                         .fillMaxWidth()
                         .weight(1f)

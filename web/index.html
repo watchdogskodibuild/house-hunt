@@ -106,6 +106,35 @@ main { max-width: 1440px; margin: 0 auto; padding: 22px 28px 80px; }
 .chip.place[aria-pressed="true"] .n { color: var(--ink); }
 .chips2 { display: flex; gap: 8px; flex-wrap: wrap; flex-basis: 100%; }
 
+/* ---------- Visits, compare, price drop ---------- */
+.visits { margin-bottom: 22px; }
+.visits h3 { margin: 0 0 10px; font-size: 17px; }
+.visit-row { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; }
+.visit { flex: none; width: 240px; text-align: start; border: 0; border-radius: var(--radius-m); background: var(--ink); color: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.visit .when { color: var(--brass-soft); font-size: 13px; }
+.visit span:last-child { color: rgba(255,255,255,.75); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drop { position: absolute; top: 46px; inset-inline-start: 12px; z-index: 2; background: #2E9D5B; color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; }
+.pick-big { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; font-size: 28px; color: #fff; background: transparent; }
+.pick-big::before { content: ""; position: absolute; width: 52px; height: 52px; border-radius: 50%; background: rgba(255,255,255,.9); z-index: -1; }
+.pick-big.on { background: rgba(31,58,95,.35); }
+.pick-big.on::before { background: var(--ink); }
+.cmpbar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 30; background: var(--card); box-shadow: 0 8px 30px rgba(0,0,0,.2); border-radius: 999px; padding: 8px 8px 8px 8px; padding-inline-start: 20px; display: flex; gap: 10px; align-items: center; }
+.fchip { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 6px 12px; font-size: 14px; }
+.fchip.yes { border-color: #2E9D5B; background: rgba(46,157,91,.12); color: #2E9D5B; }
+.fchip.no { border-color: rgba(192,57,43,.6); background: rgba(192,57,43,.08); color: #C0392B; }
+.fchip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.frow { display: flex; flex-wrap: wrap; gap: 8px; }
+.cost-row { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.cost-row.total { font-weight: 700; border-top: 1px solid var(--line); padding-top: 8px; }
+.comment { display: flex; gap: 10px; align-items: flex-start; }
+.comment .avatar { margin: 0; width: 30px; height: 30px; font-size: 13px; flex: none; }
+.comment .del { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 0; }
+.doc { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.doc button.open { border: 0; background: none; color: var(--ink); text-align: start; flex: 1; padding: 0; font: inherit; }
+.cmp-table td, .cmp-table th { white-space: normal; vertical-align: top; }
+.cmp-table td.best { color: #2E9D5B; font-weight: 700; }
+.cmp-table th.group { color: var(--ink); background: var(--paper); font-weight: 600; }
+
 /* ---------- Table ---------- */
 .table-wrap { background: var(--card); border-radius: var(--radius-l); box-shadow: var(--shadow); overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -226,6 +255,7 @@ label.f span { display: block; font-size: 14px; color: var(--muted); margin-bott
         <option value="ppm">מחיר למ״ר</option>
         <option value="rate">הדירוג הגבוה</option>
         <option value="upd">עודכנו לאחרונה</option>
+        <option value="dist">הכי קרוב למקום שלנו</option>
       </select>
       <div class="people" id="people" title="משתתפים"></div>
       <button class="btn icon-btn" id="b-settings" aria-label="הגדרות והוספה מהדפדפן"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
@@ -308,12 +338,47 @@ function firestoreStore() {
     async exists(c) { await this.signIn(); return (await getDoc(doc(db, "hunts", c))).exists(); },
     async create(c, name) { const u = await this.signIn(); await setDoc(doc(db, "hunts", c), { createdAt: Date.now(), members: { [u]: name } }); },
     async join(c, name) { const u = await this.signIn(); await updateDoc(doc(db, "hunts", c), { [`members.${u}`]: name }); },
-    listen(c, onHouses, onMembers, onError) {
+    listen(c, onHouses, onMembers, onError, onMeta, onComments) {
       code = c; unsubs.forEach((u) => u()); unsubs = [];
       unsubs.push(onSnapshot(collection(db, "hunts", c, "houses"), (snap) => {
         onHouses(snap.docs.map((d) => ({ ...d.data(), id: d.id })).filter((h) => !h.deleted));
       }, onError));
-      unsubs.push(onSnapshot(doc(db, "hunts", c), (d) => onMembers([...new Set(Object.values(d.data()?.members || {}).filter(Boolean))]), onError));
+      unsubs.push(onSnapshot(doc(db, "hunts", c), (d) => {
+        const data = d.data() || {};
+        onMembers([...new Set(Object.values(data.members || {}).filter(Boolean))]);
+        onMeta({ places: data.places || [], cost: data.cost || null });
+      }, onError));
+      unsubs.push(onSnapshot(collection(db, "hunts", c, "comments"), (snap) => {
+        onComments(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
+      }, () => {}));
+    },
+    async saveMeta(places, cost) { await setDoc(doc(db, "hunts", code), { places, cost, metaAt: Date.now() }, { merge: true }); },
+    async addComment(c) { await setDoc(doc(db, "hunts", code, "comments", c.id), { house: c.house, by: c.by, at: c.at, text: c.text }); },
+    async deleteComment(id) { await deleteDoc(doc(db, "hunts", code, "comments", id)); },
+    // Documents are stored in ~700 KB pieces (a shared record holds at most 1 MB), like the app does.
+    async uploadDoc(file, houseId) {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const f = { id: uid4(), name: file.name, mime: file.type || "application/octet-stream", size: bytes.length };
+      const CH = 700000, n = Math.max(1, Math.ceil(bytes.length / CH));
+      for (let i = 0; i < n; i++) {
+        await setDoc(doc(db, "hunts", code, "files", f.id, "chunks", String(i)), { data: Bytes.fromUint8Array(bytes.subarray(i * CH, (i + 1) * CH)) });
+      }
+      await setDoc(doc(db, "hunts", code, "files", f.id), { house: houseId, name: f.name, mime: f.mime, size: f.size, chunks: n });
+      return f;
+    },
+    async downloadDoc(f) {
+      const meta = await getDoc(doc(db, "hunts", code, "files", f.id));
+      const n = meta.data()?.chunks;
+      if (!n) return null;
+      const parts = [];
+      for (let i = 0; i < n; i++) parts.push((await getDoc(doc(db, "hunts", code, "files", f.id, "chunks", String(i)))).data().data.toUint8Array());
+      return new Blob(parts, { type: f.mime });
+    },
+    async removeDoc(f) {
+      const meta = await getDoc(doc(db, "hunts", code, "files", f.id)).catch(() => null);
+      const n = meta?.data()?.chunks || 0;
+      for (let i = 0; i < n; i++) deleteDoc(doc(db, "hunts", code, "files", f.id, "chunks", String(i))).catch(() => {});
+      deleteDoc(doc(db, "hunts", code, "files", f.id)).catch(() => {});
     },
     async save(h) { await setDoc(doc(db, "hunts", code, "houses", h.id), h, { merge: true }); },
     async remove(h, by) {
@@ -353,10 +418,29 @@ function demoStore() {
     { id: "3", title: "3.5 חדרים ליד הפארק", address: "ביאליק 5", city: "בורוכוב, גבעתיים", price: 1980000, rooms: "3.5", sizeSqm: "78", floor: "1", status: "VISITED", rating: 5, favorite: true, ownerName: "רונית", ownerPhone: "052-7654321", links: [], notes: "שקטה מאוד, מטבח צריך שיפוץ.", photos: ["d"], lat: 32.0707, lng: 34.8125, createdAt: now - 864e5 * 5, updatedAt: now - 864e5 * 3, addedBy: "דנה", updatedBy: "דנה" },
     { id: "4", title: "בית פרטי עם גינה", address: "הנשיא 8", city: "רעננה", price: 4600000, rooms: "6", sizeSqm: "210", landSqm: "450", floor: "קרקע", status: "NOT_FOR_ME", rating: 1, favorite: false, ownerName: "", ownerPhone: "", links: [], notes: "", photos: [], createdAt: now - 864e5 * 9, updatedAt: now - 864e5 * 9, addedBy: "אבי", updatedBy: "אבי" },
   ];
-  let cb = () => {};
+  let cb = () => {}, metaCb = () => {}, commentCb = () => {};
+  let demoPlaces = [{ id: "p1", name: "העבודה של דנה", lat: 32.0853, lng: 34.7818 }, { id: "p2", name: "ההורים", lat: 32.1663, lng: 34.8437 }];
+  let comments = [{ id: "c1", house: "1", by: "אבי", at: now - 36e5 * 5, text: "המרפסת ממש גדולה, אבל צריך לבדוק רטיבות בחדר השינה." }];
+  const docs = {};
+  houses[0].features = { mamad: "yes", parking: "yes", elevator: "no", light: "yes", noDamp: "no" };
+  houses[0].visitAt = now + 864e5 * 2;
+  houses[0].priceHistory = [{ price: 2590000, at: now - 864e5 * 20 }, { price: 2450000, at: now - 864e5 * 3 }];
+  houses[1].features = { mamad: "yes", parking: "yes", elevator: "yes" };
+  houses[0].files = [{ id: "f1", name: "נסח טאבו.pdf", mime: "application/pdf", size: 182000 }];
   return {
     async exists() { return true; }, async create() {}, async join() {}, async signIn() { return "demo"; },
-    listen(c, onHouses, onMembers) { cb = onHouses; onHouses(houses); onMembers(["דנה", "אבי"]); },
+    listen(c, onHouses, onMembers, onError, onMeta, onComments) {
+      cb = onHouses; onHouses(houses); onMembers(["דנה", "אבי"]);
+      metaCb = onMeta; commentCb = onComments;
+      onMeta({ places: demoPlaces, cost: { equity: 900000, rate: 4.8, years: 25, singleHome: true, lawyerPct: 0.5, brokerPct: 2 } });
+      onComments(comments);
+    },
+    async saveMeta(places, cost) { demoPlaces = places; metaCb({ places, cost }); },
+    async addComment(c) { comments = [...comments, c]; commentCb(comments); },
+    async deleteComment(id) { comments = comments.filter((c) => c.id !== id); commentCb(comments); },
+    async uploadDoc(file) { const f = { id: uid4(), name: file.name, mime: file.type, size: file.size }; docs[f.id] = file; return f; },
+    async downloadDoc(f) { return docs[f.id] || new Blob(["demo"], { type: "text/plain" }); },
+    async removeDoc() {},
     async save(h) { houses = houses.filter((x) => x.id !== h.id).concat([h]); cb(houses); },
     async remove(h) { houses = houses.filter((x) => x.id !== h.id); cb(houses); },
     async deletePhoto() {},
@@ -380,11 +464,56 @@ async function shrink(file) {
   }
 }
 
+// ================= Features, costs, distances (same rules as the app) =================
+const FEATURES = [["mamad", "ממ״ד"], ["parking", "חניה"], ["elevator", "מעלית"], ["storage", "מחסן"], ["balcony", "מרפסת"], ["garden", "גינה"],
+  ["renovated", "משופץ"], ["accessible", "נגיש"], ["ac", "מיזוג"], ["solar", "דוד שמש"], ["bars", "סורגים"], ["furniture", "ריהוט"]];
+const CHECKS = [["light", "תאורה טבעית טובה"], ["aspect", "כיווני אוויר טובים"], ["quiet", "שקט"], ["noDamp", "בלי רטיבות או עובש"], ["noCracks", "בלי סדקים"],
+  ["water", "לחץ מים טוב"], ["condition", "מצב כללי טוב"], ["neighbors", "שכנים נעימים"], ["streetParking", "קל לחנות ברחוב"], ["shops", "קרוב לחנויות"],
+  ["schools", "קרוב לבתי ספר וגנים"], ["transit", "תחבורה ציבורית קרובה"]];
+const featLabel = (k) => ([...FEATURES, ...CHECKS].find((f) => f[0] === k) || [k, k])[1];
+const DEFAULT_COST = { equity: 0, rate: 4.8, years: 25, singleHome: true, lawyerPct: 0.5, brokerPct: 2 };
+const VAT = 0.18, BRACKETS_YEAR = 2026;
+// Purchase tax 2026: each rate applies only to the slice of the price inside its bracket.
+const TAX_SINGLE = [[1978745, 0], [2347040, 0.035], [6055070, 0.05], [20183565, 0.08], [Infinity, 0.10]];
+const TAX_ADDITIONAL = [[6055070, 0.08], [Infinity, 0.10]];
+function purchaseTax(price, single) {
+  let tax = 0, lower = 0;
+  for (const [upper, rate] of single ? TAX_SINGLE : TAX_ADDITIONAL) { if (price <= lower) break; tax += (Math.min(price, upper) - lower) * rate; lower = upper; }
+  return Math.floor(tax);
+}
+function monthlyPayment(loan, rate, years) {
+  if (loan <= 0 || years <= 0) return 0;
+  const n = years * 12, r = rate / 100 / 12;
+  return r === 0 ? Math.floor(loan / n) : Math.floor(loan * r / (1 - Math.pow(1 + r, -n)));
+}
+function breakdown(h, c) {
+  c = { ...DEFAULT_COST, ...(c || {}) };
+  const price = Number(h.price), tax = purchaseTax(price, c.singleHome);
+  const lawyer = Math.floor(price * c.lawyerPct / 100 * (1 + VAT)), broker = Math.floor(price * c.brokerPct / 100 * (1 + VAT));
+  const reno = Number(h.renovation) || 0, costs = tax + lawyer + broker + reno;
+  const loan = Math.max(0, price - Math.max(0, c.equity - costs)), maxLtv = c.singleHome ? 0.75 : 0.5;
+  return { price, tax, lawyer, broker, reno, total: price + costs, loan, ltv: price ? loan / price : 0, maxLtv,
+    monthly: monthlyPayment(loan, c.rate, c.years), short: Math.max(0, loan - Math.floor(price * maxLtv)), c };
+}
+function kmBetween(a1, o1, a2, o2) {
+  const R = 6371, dA = (a2 - a1) * Math.PI / 180, dO = (o2 - o1) * Math.PI / 180;
+  const x = Math.sin(dA / 2) ** 2 + Math.cos(a1 * Math.PI / 180) * Math.cos(a2 * Math.PI / 180) * Math.sin(dO / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+const fmtKm = (k) => (k < 1 ? Math.round(k * 1000) + " מ׳" : k.toFixed(1) + " ק״מ");
+const curPlace = () => S.places.find((p) => p.id === S.distPlace) || S.places[0] || null;
+const distTo = (h, p) => (p && h.lat != null && h.lng != null ? kmBetween(h.lat, h.lng, p.lat, p.lng) : null);
+const fmtVisit = (t) => new Intl.DateTimeFormat("he-IL", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
+const priceDrop = (h) => { const p = h.priceHistory || []; return p.length >= 2 ? p[p.length - 1].price - p[p.length - 2].price : 0; };
+let drawerHooks = null;
+function refreshOpenDrawer() { if (drawerHooks) Object.values(drawerHooks).forEach((f) => { try { f(); } catch (e) { console.warn(e); } }); }
+
 // ================= State =================
 const demo = new URLSearchParams(location.search).has("demo");
 const store = demo ? demoStore() : firestoreStore();
 const S = {
-  houses: [], members: [], q: "", filter: "ALL", city: "", hood: "", sort: localStorage.getItem("hh.sort") || "new",
+  houses: [], members: [], places: [], cost: null, comments: [], need: [], distPlace: "", distMax: 0, compare: null,
+  q: "", filter: "ALL", city: "", hood: "", sort: localStorage.getItem("hh.sort") || "new",
   view: localStorage.getItem("hh.view") || "grid", tableSort: null,
   name: localStorage.getItem("hh.name") || "", code: localStorage.getItem("hh.code") || null,
 };
@@ -404,7 +533,8 @@ async function enter(code) {
   $("#join").classList.add("hidden"); $("#app").classList.remove("hidden");
   store.listen(code, (hs) => { S.houses = hs; render(); setTimeout(locateMissing, 1500); }, (m) => { S.members = m; renderPeople(); }, (e) => {
     console.error(e); toast(e.code === "permission-denied" ? "אין גישה לחיפוש הזה" : "בעיה בחיבור");
-  });
+  }, (meta) => { S.places = meta.places || []; S.cost = { ...DEFAULT_COST, ...(meta.cost || {}) }; render(); refreshOpenDrawer(); },
+  (cs) => { S.comments = cs.sort((a, b) => a.at - b.at); refreshOpenDrawer(); });
   if (pendingAdd) { const p = pendingAdd; pendingAdd = null; openDrawer(null, p); }
 }
 $("#j-join").onclick = async () => {
@@ -440,7 +570,11 @@ function friendly(e) {
 // ================= List =================
 function visible() {
   const q = S.q.trim().toLowerCase();
-  let list = S.houses.filter((h) => S.filter === "ALL" || (S.filter === "FAV" ? h.favorite : h.status === S.filter));
+  // "Not for us" houses live in the archive and only show when it's selected.
+  let list = S.houses.filter((h) => S.filter === "ALL" ? h.status !== "NOT_FOR_ME"
+    : S.filter === "FAV" ? h.favorite && h.status !== "NOT_FOR_ME" : h.status === S.filter);
+  if (S.need.length) list = list.filter((h) => S.need.every((k) => (h.features || {})[k] === "yes"));
+  if (S.distMax > 0) list = list.filter((h) => { const d = distTo(h, curPlace()); return d != null && d <= S.distMax; });
   if (S.city) list = list.filter((h) => cityOf(h) === S.city);
   if (S.hood) list = list.filter((h) => hoodOf(h) === S.hood);
   if (q) list = list.filter((h) => [h.title, h.address, h.city, h.ownerName, h.ownerPhone, h.notes].some((v) => (v || "").toLowerCase().includes(q)));
@@ -451,6 +585,7 @@ function visible() {
     phigh: (a, b) => (b.price ?? -1) - (a.price ?? -1),
     ppm: (a, b) => (ppm(a) ?? Infinity) - (ppm(b) ?? Infinity),
     rate: (a, b) => (b.rating || 0) - (a.rating || 0),
+    dist: (a, b) => (distTo(a, curPlace()) ?? Infinity) - (distTo(b, curPlace()) ?? Infinity),
   };
   return list.sort(by[S.sort] || by.new);
 }
@@ -468,7 +603,10 @@ function renderChips() {
   $("#chips").innerHTML =
     chip("ALL", "הכול", S.houses.length) +
     chip("FAV", "♥ מועדפים", n((h) => h.favorite)) +
-    STATUSES.filter(([k]) => n((h) => h.status === k) || S.filter === k).map(([k, l, c]) => chip(k, l, n((h) => h.status === k), c)).join("") +
+    STATUSES.filter(([k]) => k !== "NOT_FOR_ME" && (n((h) => h.status === k) || S.filter === k)).map(([k, l, c]) => chip(k, l, n((h) => h.status === k), c)).join("") +
+    (n((h) => h.status === "NOT_FOR_ME") || S.filter === "NOT_FOR_ME" ? chip("NOT_FOR_ME", "ארכיון", n((h) => h.status === "NOT_FOR_ME")) : "") +
+    `<button class="chip" id="c-filters" aria-pressed="${S.need.length > 0 || S.distMax > 0}">סינון${S.need.length + (S.distMax ? 1 : 0) ? ` <span class="n">${S.need.length + (S.distMax ? 1 : 0)}</span>` : ""}</button>` +
+    `<button class="chip" id="c-compare" aria-pressed="${!!S.compare}">${S.compare ? "ביטול השוואה" : "השוואה"}</button>` +
     `<span class="summary">${vis.length === 1 ? "בית אחד" : vis.length + " בתים"}${avg ? `, מחיר ממוצע ${fmtPrice(avg)}` : ""}</span>`;
   const count = (arr) => Object.entries(arr.reduce((m, k) => (k ? ((m[k] = (m[k] || 0) + 1), m) : m), {})).sort((a, b) => b[1] - a[1]);
   const cities = count(S.houses.map(cityOf));
@@ -481,6 +619,8 @@ function renderChips() {
     $("#chips").insertAdjacentHTML("beforeend", `<div class="chips2">${pc("data-hood", "", "כל השכונות", null, !S.hood)}${hoods.map(([c, n]) => pc("data-hood", c, c, n, S.hood === c)).join("")}</div>`);
   }
   $("#chips").querySelectorAll(".chip[data-f]").forEach((b) => (b.onclick = () => { S.filter = b.dataset.f; render(); }));
+  $("#c-filters").onclick = openFilters;
+  $("#c-compare").onclick = () => { S.compare = S.compare ? null : []; render(); };
   $("#chips").querySelectorAll(".chip[data-city]").forEach((b) => (b.onclick = () => { S.city = S.city === b.dataset.city ? "" : b.dataset.city; S.hood = ""; render(); }));
   $("#chips").querySelectorAll(".chip[data-hood]").forEach((b) => (b.onclick = () => { S.hood = S.hood === b.dataset.hood ? "" : b.dataset.hood; render(); }));
 }
@@ -505,6 +645,22 @@ function render() {
   if (!list.length) { destroyBigMap(); root.innerHTML = `<div class="empty"><h2>לא נמצאו בתים</h2><p>נסו חיפוש או סינון אחר.</p></div>`; return; }
   if (S.view !== "map") destroyBigMap();
   S.view === "table" ? renderTable(root, list) : S.view === "map" ? renderMap(root, list) : renderGrid(root, list);
+  // Upcoming visits, above the list
+  const now = Date.now();
+  const up = S.houses.filter((h) => h.visitAt && h.visitAt > now - 2 * 36e5 && h.visitAt < now + 21 * 864e5).sort((a, b) => a.visitAt - b.visitAt);
+  if (up.length && S.view !== "map" && !S.compare) {
+    root.insertAdjacentHTML("afterbegin", `<div class="visits"><h3>ביקורים קרובים</h3><div class="visit-row">${up.map((h) =>
+      `<button class="visit" data-v="${esc(h.id)}"><span class="when">${esc(fmtVisit(h.visitAt))}</span><b>${esc(displayName(h))}</b><span>${esc(fullAddress(h))}</span></button>`).join("")}</div></div>`);
+    root.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => openDrawer(S.houses.find((x) => x.id === b.dataset.v))));
+  }
+  // Compare bar
+  $("#cmpbar")?.remove();
+  if (S.compare) {
+    document.body.insertAdjacentHTML("beforeend", `<div id="cmpbar" class="cmpbar"><span>${S.compare.length ? `נבחרו ${S.compare.length} מתוך 3` : "לחצו על 2 או 3 בתים להשוואה"}</span>
+      <button class="btn small" id="cmp-cancel">ביטול</button><button class="btn small primary" id="cmp-go" ${S.compare.length < 2 ? "disabled" : ""}>השוואה</button></div>`);
+    $("#cmp-cancel").onclick = () => { S.compare = null; render(); };
+    $("#cmp-go").onclick = () => openCompare(S.compare);
+  }
 }
 
 function renderGrid(root, list) {
@@ -519,10 +675,14 @@ function renderGrid(root, list) {
         <button class="heart${h.favorite ? " on" : ""}" data-fav="${esc(h.id)}" aria-label="${h.favorite ? "הסרה מהמועדפים" : "הוספה למועדפים"}">${ICON.heart(h.favorite)}</button>
         <span class="tag"><span class="keytag${h.price ? "" : " none"}">${fmtPrice(h.price)}</span></span>
         ${n > 1 ? `<span class="count">${n} תמונות</span>` : ""}
+        ${priceDrop(h) < 0 ? `<span class="drop">↓ ירד ${shortPrice(-priceDrop(h))}</span>` : ""}
+        ${S.compare ? `<span class="pick-big${S.compare.includes(h.id) ? " on" : ""}">${S.compare.includes(h.id) ? "✓" : ""}</span>` : ""}
       </div>
       <div class="body">
         <div class="row"><span class="title">${esc(displayName(h))}</span>${h.rating ? stars(h.rating) : ""}</div>
         ${fullAddress(h) && fullAddress(h) !== displayName(h) ? `<div class="addr">${ICON.pin} ${esc(fullAddress(h))}</div>` : ""}
+        ${h.visitAt && h.visitAt > Date.now() - 2 * 36e5 ? `<div class="addr" style="color:var(--ink)">📅 ביקור: ${esc(fmtVisit(h.visitAt))}</div>` : ""}
+        ${curPlace() && distTo(h, curPlace()) != null ? `<div class="addr">📍 ${fmtKm(distTo(h, curPlace()))} מ${esc(curPlace().name)}</div>` : ""}
         ${h.rooms || h.sizeSqm || h.landSqm || h.floor ? `<div class="facts">
           ${h.rooms ? `<span>${ICON.bed}${esc(h.rooms)} חד׳</span>` : ""}
           ${h.sizeSqm ? `<span>${ICON.size}${esc(h.sizeSqm)} מ״ר</span>` : ""}
@@ -535,7 +695,14 @@ function renderGrid(root, list) {
   root.querySelectorAll(".card").forEach((el) => {
     const h = S.houses.find((x) => x.id === el.dataset.id);
     photoInto(el.querySelector("img"), h);
-    el.onclick = (e) => { if (!e.target.closest("[data-fav]")) openDrawer(h); };
+    el.onclick = (e) => {
+      if (e.target.closest("[data-fav]")) return;
+      if (S.compare) {
+        const i = S.compare.indexOf(h.id);
+        if (i >= 0) S.compare.splice(i, 1); else if (S.compare.length < 3) S.compare.push(h.id); else toast("אפשר להשוות עד 3 בתים");
+        render();
+      } else openDrawer(h);
+    };
     el.onkeydown = (e) => { if (e.key === "Enter") openDrawer(h); };
   });
   root.querySelectorAll("[data-fav]").forEach((b) => (b.onclick = () => {
@@ -566,6 +733,7 @@ function renderMap(root, list) {
   located.forEach((h) => {
     L.marker([h.lat, h.lng], { icon: pinIcon(h), title: displayName(h) }).on("click", () => openDrawer(h)).addTo(bigLayer);
   });
+  S.places.forEach((p) => L.marker([p.lat, p.lng], { icon: L.divIcon({ className: "pin-wrap", iconSize: null, html: `<span class="pin" style="background:var(--brass);border-top-color:var(--brass)">📍 ${esc(p.name)}</span>` }) }).addTo(bigLayer));
   $("#map-missing").textContent = missing ? `${missing === 1 ? "בית אחד" : missing + " בתים"} עוד בלי מיקום על המפה (צריך כתובת).` : "";
   const key = located.map((h) => h.id + h.lat + h.lng).join("|");
   if (key !== bigFitKey) {
@@ -651,7 +819,7 @@ function renderTable(root, list) {
       <td class="thumb"><div><img alt="" loading="lazy"></div></td>
       <td><b>${esc(displayName(h))}</b>${h.favorite ? ' <span style="color:var(--heart)">♥</span>' : ""}<div class="meta">${esc(h.address || "")}</div></td>
       <td>${esc(h.city || "")}</td>
-      <td class="num">${h.price ? fmtPrice(h.price) : "—"}</td>
+      <td class="num">${h.price ? fmtPrice(h.price) : "—"}${priceDrop(h) < 0 ? ` <span style="color:#2E9D5B">↓</span>` : ""}</td>
       <td class="num">${esc(h.rooms || "—")}</td>
       <td class="num">${esc(h.sizeSqm || "—")}</td>
       <td class="num">${esc(h.landSqm || "—")}</td>
@@ -677,13 +845,24 @@ function renderTable(root, list) {
 async function saveHouse(h) {
   const now = Date.now();
   const out = { ...h, updatedAt: now, updatedBy: S.name, deleted: false };
+  // Keep a record of every price the house has had (same as the app).
+  const old = S.houses.find((x) => x.id === h.id);
+  const price = h.price != null && h.price !== "" ? Number(h.price) : null;
+  let hist = h.priceHistory || [];
+  if (price != null) {
+    if (!old) hist = hist.length ? hist : [{ price, at: now }];
+    else if (old.price != null && Number(old.price) !== price) {
+      hist = [...((old.priceHistory || []).length ? old.priceHistory : [{ price: Number(old.price), at: old.createdAt || now }]), { price, at: now }];
+    } else if (!hist.length) hist = [{ price, at: old.createdAt || now }];
+  }
+  out.priceHistory = hist;
   if (!out.createdAt) out.createdAt = now;
   if (!out.addedBy) out.addedBy = S.name;
   try { await store.save(out); } catch (e) { console.error(e); toast("השמירה נכשלה: " + friendly(e)); throw e; }
 }
 
 // ================= Drawer (view + edit) =================
-function closeOverlay() { $("#overlay").innerHTML = ""; document.removeEventListener("keydown", escClose); }
+function closeOverlay() { $("#overlay").innerHTML = ""; drawerHooks = null; document.removeEventListener("keydown", escClose); }
 function escClose(e) { if (e.key === "Escape") closeOverlay(); }
 
 function openDrawer(house, imported) {
@@ -736,6 +915,17 @@ function openDrawer(house, imported) {
           <button class="btn small" id="d-fav"></button></div>
       </div>
       <div class="panel">
+        <h3>ביקור</h3>
+        <div class="row"><input type="datetime-local" class="input" id="d-visit" style="max-width:260px"><button class="btn small" id="d-visit-clear">ביטול הביקור</button></div>
+        <div id="d-visit-links"></div>
+      </div>
+      <div class="panel">
+        <h3>מאפיינים ובדיקות</h3>
+        <p class="meta" style="margin:0">לחיצה מסמנת ✓ יש, לחיצה נוספת ✗ אין, ושלישית מבטלת.</p>
+        <b style="font-size:14px">הנכס</b><div class="frow" id="d-feat"></div>
+        <b style="font-size:14px">מה בדקנו בביקור</b><div class="frow" id="d-checks"></div>
+      </div>
+      <div class="panel">
         <h3>הפרטים</h3>
         <label class="f"><span>שם</span><input class="input" data-k="title" placeholder="למשל ״בית 4 חדרים ברמת גן״"></label>
         <div class="cols2">
@@ -749,6 +939,7 @@ function openDrawer(house, imported) {
           <label class="f"><span>חדרים</span><input class="input" data-k="rooms" inputmode="decimal"></label>
           <label class="f"><span>קומה / קומות</span><input class="input" data-k="floor"></label>
         </div>
+        <label class="f"><span>עלות שיפוץ משוערת (₪, לא חובה)</span><input class="input" data-k="renovation" inputmode="numeric"></label>
         <div class="meta" id="d-ppm"></div>
       </div>
       <div class="panel">
@@ -768,6 +959,25 @@ function openDrawer(house, imported) {
         <h3>הערות</h3>
         <textarea class="input" data-k="notes" rows="5" placeholder="יתרונות, חסרונות, שאלות לשאול, מועדי ביקור…"></textarea>
       </div>
+      <div class="panel" id="d-comments-panel">
+        <h3>תגובות</h3>
+        <div id="d-comments" style="display:flex;flex-direction:column;gap:10px"></div>
+        <div class="row"><textarea class="input" id="d-comment" rows="2" placeholder="כתבו תגובה…"></textarea><button class="btn small primary" id="d-comment-send">שליחה</button></div>
+      </div>
+      <div class="panel">
+        <div class="row"><h3 style="flex:1">עלויות ומשכנתא</h3><button class="btn small" id="d-cost-edit">הנחות</button></div>
+        <div id="d-cost"></div>
+      </div>
+      <div class="panel" id="d-hist-panel"><h3>היסטוריית מחיר</h3><div id="d-hist"></div></div>
+      <div class="panel">
+        <div class="row"><h3 style="flex:1">מרחקים</h3><button class="btn small" id="d-places">${S.places.length ? "עריכה" : "הוספת מקומות"}</button></div>
+        <div id="d-dist"></div>
+      </div>
+      <div class="panel">
+        <div class="row"><h3 style="flex:1">מסמכים</h3><button class="btn small" id="d-doc-add">צירוף</button></div>
+        <input type="file" id="d-doc-file" class="hidden" multiple>
+        <div id="d-docs"></div>
+      </div>
       ${isNew ? "" : `<div class="meta">${historyLine(h)}</div>`}
     </div>
     <div class="drawer-foot">
@@ -783,7 +993,7 @@ function openDrawer(house, imported) {
     const k = el.dataset.k;
     el.value = k === "links" ? (h.links || []).join("\n") : (h[k] ?? "");
     el.oninput = () => {
-      if (k === "price") { el.value = el.value.replace(/[^\d]/g, ""); h.price = el.value ? Number(el.value) : null; }
+      if (k === "price" || k === "renovation") { el.value = el.value.replace(/[^\d]/g, ""); h[k] = el.value ? Number(el.value) : null; if (k === "renovation") renderCost(); }
       else if (k === "links") h.links = el.value.split("\n").map((s) => s.trim()).filter(Boolean);
       else h[k] = el.value;
       refresh();
@@ -865,6 +1075,7 @@ function openDrawer(house, imported) {
     try {
       await saveHouse(h);
       removedPhotos.forEach((n) => store.deletePhoto(n));
+      removedDocs.forEach((f) => store.removeDoc(f));
       toast(isNew ? "הבית נוסף" : "נשמר");
       closeOverlay();
     } catch (e) { $("#d-save").disabled = false; }
@@ -888,6 +1099,126 @@ function openDrawer(house, imported) {
     if (!withNotes && h.notes === imported.description) h.notes = "";
     ta.value = h.notes || "";
   };
+  // ---- Visit ----
+  const pad = (n) => String(n).padStart(2, "0");
+  const toLocal = (t) => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  function renderVisit() {
+    $("#d-visit").value = h.visitAt ? toLocal(h.visitAt) : "";
+    $("#d-visit-clear").style.display = h.visitAt ? "" : "none";
+    if (!h.visitAt) { $("#d-visit-links").innerHTML = `<p class="meta" style="margin:0">עוד לא נקבע ביקור. בטלפון תגיע תזכורת שעה לפני.</p>`; return; }
+    const g = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const cal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent("ביקור: " + displayName(h))}&dates=${g(h.visitAt)}/${g(h.visitAt + 36e5)}&location=${encodeURIComponent(fullAddress(h))}&details=${encodeURIComponent([h.ownerName, h.ownerPhone].filter(Boolean).join(" "))}`;
+    $("#d-visit-links").innerHTML = `<p style="margin:0">${esc(fmtVisit(h.visitAt))}</p><a href="${esc(cal)}" target="_blank" rel="noopener" style="color:var(--ink)">הוספה ליומן גוגל</a>`;
+  }
+  $("#d-visit").onchange = (e) => {
+    h.visitAt = e.target.value ? new Date(e.target.value).getTime() : null;
+    if (h.visitAt && h.status === "INTERESTED") { h.status = "VISIT_PLANNED"; refresh(); }
+    renderVisit();
+  };
+  $("#d-visit-clear").onclick = () => { h.visitAt = null; renderVisit(); };
+
+  // ---- Features (tap: unknown → yes → no → unknown) ----
+  function renderFeatures() {
+    const f = h.features || {};
+    const chipsFor = (list) => list.map(([k, l]) => `<button class="fchip ${f[k] || ""}" data-feat="${k}">${f[k] === "yes" ? "✓ " : f[k] === "no" ? "✗ " : ""}${l}</button>`).join("");
+    $("#d-feat").innerHTML = chipsFor(FEATURES);
+    $("#d-checks").innerHTML = chipsFor(CHECKS);
+    ov.querySelectorAll("[data-feat]").forEach((b) => (b.onclick = () => {
+      const k = b.dataset.feat, cur = (h.features || {})[k];
+      h.features = { ...(h.features || {}) };
+      if (!cur) h.features[k] = "yes"; else if (cur === "yes") h.features[k] = "no"; else delete h.features[k];
+      renderFeatures();
+    }));
+  }
+
+  // ---- Comments (sent right away, not part of "save") ----
+  function renderComments() {
+    if (isNew) { $("#d-comments-panel").style.display = "none"; return; }
+    const list = S.comments.filter((c) => c.house === h.id);
+    const t = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+    $("#d-comments").innerHTML = list.length ? list.map((c) => `<div class="comment">${avatar(c.by || "?")}<div style="flex:1"><b>${esc(c.by || "מישהו")}</b> <span class="meta">${t.format(new Date(c.at))}</span>
+      ${c.by === S.name ? `<button class="del" data-del="${esc(c.id)}">מחיקה</button>` : ""}<div>${esc(c.text)}</div></div></div>`).join("")
+      : `<p class="meta" style="margin:0">עוד אין תגובות. כתבו רשמים מהביקור, שאלות או מחשבות.</p>`;
+    ov.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => { if (confirm("למחוק את התגובה?")) await store.deleteComment(b.dataset.del); }));
+  }
+  $("#d-comment-send").onclick = async () => {
+    const text = $("#d-comment").value.trim();
+    if (!text) return;
+    $("#d-comment").value = "";
+    await store.addComment({ id: uid4(), house: h.id, by: S.name, at: Date.now(), text }).catch(() => toast("השליחה נכשלה"));
+  };
+
+  // ---- Costs ----
+  function renderCost() {
+    const box = $("#d-cost");
+    if (!h.price) { box.innerHTML = `<p class="meta" style="margin:0">הוסיפו מחיר כדי לראות כמה הבית יעלה בפועל.</p>`; return; }
+    const b = breakdown(h, S.cost);
+    const row = (l, v, cls = "") => `<div class="cost-row ${cls}"><span>${l}</span><span>${fmtPrice(v)}</span></div>`;
+    box.innerHTML = row("מחיר", b.price) + row(b.c.singleHome ? "מס רכישה (דירה יחידה)" : "מס רכישה (דירה נוספת)", b.tax) +
+      row(`עו״ד (${b.c.lawyerPct}% + מע״מ)`, b.lawyer) + (b.c.brokerPct > 0 ? row(`תיווך (${b.c.brokerPct}% + מע״מ)`, b.broker) : "") +
+      (b.reno ? row("שיפוץ", b.reno) : "") + row("עלות כוללת", b.total, "total") +
+      (b.c.equity > 0 ? row("משכנתא נדרשת", b.loan) + `<div class="cost-row"><span>החזר חודשי משוער (${b.c.years} שנה, ${b.c.rate}%)</span><b style="color:var(--ink)">${fmtPrice(b.monthly)}</b></div>
+        <p class="meta" style="margin:0;${b.short ? "color:var(--danger)" : ""}">מימון ${Math.round(b.ltv * 100)}% מהמחיר${b.short ? `. מעל המותר (${Math.round(b.maxLtv * 100)}%): חסר הון עצמי של ${fmtPrice(b.short)}` : ""}</p>`
+        : `<p class="meta" style="margin:0">הוסיפו את ההון העצמי ב״הנחות״ כדי לחשב משכנתא והחזר חודשי.</p>`) +
+      `<p class="meta" style="margin:6px 0 0">הערכה בלבד, לפי מדרגות מס הרכישה של ${BRACKETS_YEAR}. הסכום המדויק נקבע ברשות המסים ובבנק.</p>`;
+  }
+  $("#d-cost-edit").onclick = () => openCostSettings();
+
+  // ---- Price history ----
+  function renderHistory() {
+    const p = h.priceHistory || [];
+    if (p.length < 2) { $("#d-hist-panel").style.display = isNew ? "none" : ""; $("#d-hist").innerHTML = `<p class="meta" style="margin:0">המחיר לא השתנה מאז שהבית נוסף.</p>`; return; }
+    const df = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "numeric", year: "2-digit" });
+    $("#d-hist").innerHTML = [...p].reverse().map((x, i, arr) => {
+      const prev = arr[i + 1], d = prev ? x.price - prev.price : 0;
+      return `<div class="cost-row"><span class="meta">${df.format(new Date(x.at))}</span><span style="flex:1;margin-inline-start:12px">${fmtPrice(x.price)}</span>${prev ? `<span style="color:${d < 0 ? "#2E9D5B" : "#C0392B"}">${d < 0 ? "↓ ירד" : "↑ עלה"} ${fmtPrice(Math.abs(d))}</span>` : ""}</div>`;
+    }).join("");
+  }
+
+  // ---- Distances ----
+  function renderDist() {
+    const box = $("#d-dist");
+    $("#d-places").textContent = S.places.length ? "עריכה" : "הוספת מקומות";
+    if (!S.places.length) { box.innerHTML = `<p class="meta" style="margin:0">הוסיפו מקומות חשובים (עבודה, הורים, בית ספר) כדי לראות כמה הבית רחוק מהם.</p>`; return; }
+    if (h.lat == null) { box.innerHTML = `<p class="meta" style="margin:0">צריך מיקום של הבית כדי לחשב מרחקים.</p>`; return; }
+    box.innerHTML = S.places.map((p) => `<div class="cost-row"><span>${esc(p.name)}</span><b>${fmtKm(kmBetween(h.lat, h.lng, p.lat, p.lng))}</b></div>`).join("") + `<p class="meta" style="margin:4px 0 0">מרחק בקו אווירי.</p>`;
+  }
+  $("#d-places").onclick = () => openSettings();
+
+  // ---- Documents ----
+  const removedDocs = [];
+  function renderDocs() {
+    const files = h.files || [];
+    $("#d-docs").innerHTML = files.length ? files.map((f) => `<div class="doc"><span>📄</span><button class="open" data-open="${esc(f.id)}">${esc(f.name)} <span class="meta">${f.size > 1048576 ? (f.size / 1048576).toFixed(1) + " MB" : Math.ceil(f.size / 1024) + " KB"}</span></button><button class="btn small" data-rm="${esc(f.id)}" aria-label="הסרה">✕</button></div>`).join("")
+      : `<p class="meta" style="margin:0">נסח טאבו, תוכניות, היתרים, חוזה… עד 20MB לקובץ.</p>`;
+    ov.querySelectorAll("[data-open]").forEach((b) => (b.onclick = async () => {
+      const f = files.find((x) => x.id === b.dataset.open);
+      toast("פותחים…");
+      const blob = await store.downloadDoc(f).catch(() => null);
+      if (!blob) return toast("הקובץ עוד לא הועלה מהטלפון");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+      if (!/pdf|image/.test(f.mime)) a.download = f.name;
+      a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }));
+    ov.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => {
+      const f = files.find((x) => x.id === b.dataset.rm);
+      if (!confirm(`להסיר את ״${f.name}״ אצל כל המשתתפים בחיפוש?`)) return;
+      h.files = files.filter((x) => x.id !== f.id); removedDocs.push(f); renderDocs();
+    }));
+  }
+  $("#d-doc-add").onclick = () => $("#d-doc-file").click();
+  $("#d-doc-file").onchange = async (e) => {
+    const list = [...e.target.files]; e.target.value = "";
+    for (const file of list) {
+      if (file.size > 20 * 1048576) { toast(`״${file.name}״ גדול מ־20MB`); continue; }
+      toast(`מעלים את ${file.name}…`);
+      try { h.files = [...(h.files || []), await store.uploadDoc(file, h.id)]; renderDocs(); } catch (err) { console.error(err); toast("ההעלאה נכשלה"); }
+    }
+  };
+  renderVisit(); renderFeatures(); renderComments(); renderCost(); renderHistory(); renderDist(); renderDocs();
+  drawerHooks = { renderComments, renderCost, renderDist };
+
   // Location: mini map + Google Maps / Waze, and fixing the pin by hand
   const mm = $("#d-minimap");
   const precisionText = { listing: ["המיקום נלקח מהמודעה", true], manual: ["המיקום סומן ידנית", true], exact: ["מיקום מדויק לפי הכתובת", true],
@@ -1000,6 +1331,23 @@ async function openSettings() {
         <p class="meta" style="margin:0">בטלפון: בוחרים ״שיתוף״ במודעה (באפליקציה של יד2 או בדפדפן) ואז ״House Hunt״.</p>
       </div>
       <div class="panel">
+        <h3>המקומות שלנו</h3>
+        <p class="meta" style="margin:0">מקומות שחשוב לכם להיות קרובים אליהם. כל בית מציג את המרחק אליהם, ואפשר למיין ולסנן לפי מרחק.</p>
+        <div id="s-places"></div>
+        <div class="cols2"><input class="input" id="s-pname" placeholder="שם (למשל ״העבודה של דנה״)"><input class="input" id="s-pwhere" placeholder="כתובת, או קישור מגוגל מפות"></div>
+        <div class="row"><button class="btn small primary" id="s-padd">הוספה</button></div>
+      </div>
+      <div class="panel">
+        <h3>עלויות ומשכנתא</h3>
+        <p class="meta" style="margin:0">הון עצמי, ריבית ושכר טרחה, לחישוב העלות הכוללת וההחזר החודשי של כל בית.</p>
+        <div class="row"><button class="btn small" id="s-cost">עריכת ההנחות</button></div>
+      </div>
+      <div class="panel">
+        <h3>ייצוא</h3>
+        <p class="meta" style="margin:0">טבלה של כל הבתים שנפתחת באקסל או ב-Google Sheets. גיבוי מלא עם תמונות ומסמכים נמצא באפליקציה בטלפון.</p>
+        <div class="row"><button class="btn small" id="s-csv">הורדה לאקסל</button></div>
+      </div>
+      <div class="panel">
         <h3>החיפוש המשותף</h3>
         <div class="row"><span style="flex:1">קוד: <b dir="ltr" style="letter-spacing:2px">${esc(prettyCode(S.code))}</b></span>
           <button class="btn small" id="s-copy">העתקת הזמנה</button></div>
@@ -1010,6 +1358,31 @@ async function openSettings() {
     </div>
   </aside>`;
   $("#s-close").onclick = closeOverlay;
+  const drawPlaces = () => {
+    $("#s-places").innerHTML = S.places.map((p) => `<div class="cost-row"><span>📍 ${esc(p.name)}</span><button class="btn small" data-prm="${esc(p.id)}">הסרה</button></div>`).join("");
+    document.querySelectorAll("[data-prm]").forEach((b) => (b.onclick = async () => {
+      S.places = S.places.filter((p) => p.id !== b.dataset.prm);
+      await store.saveMeta(S.places, S.cost || DEFAULT_COST); drawPlaces(); render();
+    }));
+  };
+  drawPlaces();
+  $("#s-padd").onclick = async () => {
+    const name = $("#s-pname").value.trim(), where = $("#s-pwhere").value.trim();
+    if (!name || !where) return toast("כתבו שם וכתובת");
+    let pt = parseCoords(where);
+    if (!pt) {
+      try {
+        const r = (await (await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=il&accept-language=he&q=${encodeURIComponent(where)}`)).json())[0];
+        if (r) pt = { lat: Number(r.lat), lng: Number(r.lon) };
+      } catch (e) { /* offline */ }
+    }
+    if (!pt) return toast("לא מצאנו את המקום. נסו כתובת מלאה עם עיר, או קישור מגוגל מפות.");
+    S.places = [...S.places, { id: uid4(), name, lat: pt.lat, lng: pt.lng }];
+    await store.saveMeta(S.places, S.cost || DEFAULT_COST).catch(() => toast("השמירה נכשלה"));
+    $("#s-pname").value = ""; $("#s-pwhere").value = ""; drawPlaces(); render();
+  };
+  $("#s-cost").onclick = openCostSettings;
+  $("#s-csv").onclick = exportCsv;
   ov.querySelector(".scrim").onclick = closeOverlay;
   document.addEventListener("keydown", escClose);
   $("#s-copy").onclick = async () => {
@@ -1023,6 +1396,108 @@ async function openSettings() {
     toast("השם נשמר");
   };
   $("#s-out").onclick = () => { localStorage.removeItem("hh.code"); location.reload(); };
+}
+
+// ================= Filters, compare, cost settings, export =================
+function modal(title, body, wide) {
+  const ov = $("#overlay");
+  ov.innerHTML = `<div class="scrim"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="${wide ? "width:min(1100px,100vw)" : ""}">
+    <div class="drawer-head"><h2>${esc(title)}</h2><button class="btn icon-btn small" id="m-close" aria-label="סגירה">✕</button></div>
+    <div class="drawer-body">${body}</div></aside>`;
+  $("#m-close").onclick = closeOverlay; ov.querySelector(".scrim").onclick = closeOverlay;
+  document.addEventListener("keydown", escClose);
+  return ov;
+}
+
+function openFilters() {
+  const need = new Set(S.need);
+  let pid = curPlace()?.id || "", max = S.distMax;
+  const ov = modal("סינון", `
+    <div class="panel"><h3>רק בתים שיש בהם</h3><div class="frow" id="f-need"></div></div>
+    <div class="panel"><h3>מרחק מקסימלי</h3>${S.places.length ? `<div class="frow" id="f-place"></div><div class="frow" id="f-max"></div>`
+      : `<p class="meta" style="margin:0">הוסיפו מקומות חשובים בהגדרות כדי לסנן לפי מרחק.</p>`}</div>
+    <div class="row"><button class="btn primary" id="f-apply">הצגה</button><button class="btn" id="f-clear">ניקוי</button></div>`);
+  const draw = () => {
+    $("#f-need").innerHTML = FEATURES.map(([k, l]) => `<button class="fchip${need.has(k) ? " on" : ""}" data-n="${k}">${l}</button>`).join("");
+    ov.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { need.has(b.dataset.n) ? need.delete(b.dataset.n) : need.add(b.dataset.n); draw(); }));
+    if (S.places.length) {
+      $("#f-place").innerHTML = S.places.map((p) => `<button class="fchip${p.id === pid ? " on" : ""}" data-p="${esc(p.id)}">מ${esc(p.name)}</button>`).join("");
+      $("#f-max").innerHTML = [0, 3, 5, 10, 20, 30, 50].map((k) => `<button class="fchip${k === max ? " on" : ""}" data-k="${k}">${k ? `עד ${k} ק״מ` : "בלי הגבלה"}</button>`).join("");
+      ov.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { pid = b.dataset.p; draw(); }));
+      ov.querySelectorAll("#f-max [data-k]").forEach((b) => (b.onclick = () => { max = Number(b.dataset.k); draw(); }));
+    }
+  };
+  draw();
+  $("#f-apply").onclick = () => { S.need = [...need]; S.distPlace = pid; S.distMax = max; closeOverlay(); render(); };
+  $("#f-clear").onclick = () => { S.need = []; S.distMax = 0; closeOverlay(); render(); };
+}
+
+function openCompare(ids) {
+  const hs = ids.map((id) => S.houses.find((h) => h.id === id)).filter(Boolean);
+  const rows = [];
+  const num = (label, f, lower = true, fmt = (v) => v) => {
+    const vals = hs.map(f), nums = vals.filter((v) => v != null && !isNaN(v));
+    const best = nums.length >= 2 && new Set(nums).size > 1 ? (lower ? Math.min(...nums) : Math.max(...nums)) : null;
+    rows.push(`<tr><th>${label}</th>${vals.map((v) => `<td class="${v != null && v === best ? "best" : ""}">${v == null || isNaN(v) ? "—" : fmt(v)}</td>`).join("")}</tr>`);
+  };
+  const txt = (label, f, good) => rows.push(`<tr><th>${label}</th>${hs.map((h) => `<td class="${good && good(h) ? "best" : ""}">${esc(f(h) || "—")}</td>`).join("")}</tr>`);
+  const group = (t) => rows.push(`<tr><th class="group" colspan="${hs.length + 1}">${t}</th></tr>`);
+  group("מחיר ועלות");
+  num("מחיר", (h) => h.price ?? null, true, fmtPrice);
+  num("מחיר למ״ר בנוי", (h) => ppm(h), true, fmtPrice);
+  num("עלות כוללת", (h) => (h.price ? breakdown(h, S.cost).total : null), true, fmtPrice);
+  if ((S.cost || {}).equity > 0) num("החזר חודשי", (h) => (h.price ? breakdown(h, S.cost).monthly : null), true, fmtPrice);
+  group("הבית");
+  num("חדרים", (h) => (h.rooms ? Number(h.rooms) : null), false);
+  num("מ״ר בנוי", (h) => (h.sizeSqm ? Number(h.sizeSqm) : null), false);
+  num("מגרש מ״ר", (h) => (h.landSqm ? Number(h.landSqm) : null), false);
+  txt("קומה", (h) => h.floor); txt("עיר", (h) => h.city); txt("סטטוס", (h) => statusOf(h.status)[1]);
+  num("הדירוג שלנו", (h) => h.rating || null, false, (v) => "★".repeat(v));
+  if (S.places.length) { group("מרחקים"); S.places.forEach((p) => num("מ" + esc(p.name), (h) => distTo(h, p), true, fmtKm)); }
+  const fv = (h, k) => ({ yes: "✓ יש", no: "✗ אין" }[(h.features || {})[k]] || "");
+  group("מאפיינים");
+  FEATURES.forEach(([k, l]) => { if (hs.some((h) => (h.features || {})[k])) txt(l, (h) => fv(h, k), (h) => (h.features || {})[k] === "yes"); });
+  if (hs.some((h) => CHECKS.some(([k]) => (h.features || {})[k]))) {
+    group("מה ראינו בביקור");
+    CHECKS.forEach(([k, l]) => { if (hs.some((h) => (h.features || {})[k])) txt(l, (h) => fv(h, k), (h) => (h.features || {})[k] === "yes"); });
+  }
+  const ov = modal("השוואת בתים", `<div class="table-wrap"><table class="cmp-table"><thead><tr><th></th>${hs.map((h) =>
+    `<th style="min-width:180px"><div class="g" style="aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:var(--ink-soft)"><img alt="" data-ph="${esc(h.id)}" style="width:100%;height:100%;object-fit:cover"></div><button class="btn small" data-go="${esc(h.id)}" style="margin-top:6px">${esc(displayName(h))}</button></th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`, true);
+  ov.querySelectorAll("[data-ph]").forEach((img) => photoInto(img, S.houses.find((h) => h.id === img.dataset.ph)));
+  ov.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => openDrawer(S.houses.find((h) => h.id === b.dataset.go))));
+}
+
+function openCostSettings() {
+  const c = { ...DEFAULT_COST, ...(S.cost || {}) };
+  const ov = modal("הנחות לחישוב", `<div class="panel">
+    <p class="meta" style="margin:0">משותף לכל הבתים ולכל מי שבחיפוש.</p>
+    <label class="f"><span>הון עצמי (₪)</span><input class="input" id="k-eq" inputmode="numeric" value="${c.equity || ""}"></label>
+    <div class="cols2"><label class="f"><span>ריבית שנתית %</span><input class="input" id="k-rate" value="${c.rate}"></label><label class="f"><span>שנים</span><input class="input" id="k-years" value="${c.years}"></label>
+    <label class="f"><span>עו״ד %</span><input class="input" id="k-law" value="${c.lawyerPct}"></label><label class="f"><span>תיווך %</span><input class="input" id="k-brk" value="${c.brokerPct}"></label></div>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="k-single" ${c.singleHome ? "checked" : ""}> זו תהיה הדירה היחידה שלנו</label>
+    <div class="row"><button class="btn primary" id="k-save">שמירה</button></div></div>`);
+  $("#k-save").onclick = async () => {
+    const n = (id, d) => { const v = parseFloat($(id).value); return isNaN(v) ? d : v; };
+    const cost = { equity: Math.round(n("#k-eq", 0)), rate: n("#k-rate", c.rate), years: Math.round(n("#k-years", c.years)), lawyerPct: n("#k-law", c.lawyerPct), brokerPct: n("#k-brk", c.brokerPct), singleHome: $("#k-single").checked };
+    await store.saveMeta(S.places, cost).catch(() => toast("השמירה נכשלה"));
+    S.cost = cost; toast("נשמר"); closeOverlay(); render();
+  };
+}
+
+function exportCsv() {
+  const head = ["שם", "כתובת", "עיר / שכונה", "מחיר", "מחיר למ״ר", "חדרים", "מ״ר בנוי", "מגרש מ״ר", "קומה", "סטטוס", "דירוג", "מועדף", "יש", "אין", "ביקור", "בעלים", "טלפון", "קישור", "הערות", "נוסף על ידי", "נוסף בתאריך", ...S.places.map((p) => `מרחק מ${p.name} (ק״מ)`)];
+  const df = new Intl.DateTimeFormat("he-IL"), dt = new Intl.DateTimeFormat("he-IL", { dateStyle: "short", timeStyle: "short" });
+  const rows = [...S.houses].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).map((h) => {
+    const f = h.features || {};
+    return [displayName(h), h.address, h.city, h.price ?? "", ppm(h) ?? "", h.rooms, h.sizeSqm, h.landSqm, h.floor, statusOf(h.status)[1], h.rating || "", h.favorite ? "כן" : "",
+      Object.keys(f).filter((k) => f[k] === "yes").map(featLabel).join(", "), Object.keys(f).filter((k) => f[k] === "no").map(featLabel).join(", "),
+      h.visitAt ? dt.format(new Date(h.visitAt)) : "", h.ownerName, h.ownerPhone, (h.links || [])[0] || "", h.notes, h.addedBy, h.createdAt ? df.format(new Date(h.createdAt)) : "",
+      ...S.places.map((p) => { const d = distTo(h, p); return d == null ? "" : d.toFixed(1); })];
+  });
+  const csv = "\uFEFF" + [head, ...rows].map((r) => r.map((c) => `"${String(c ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = "House-Hunt.csv"; a.click();
 }
 
 // ================= Wire up =================
