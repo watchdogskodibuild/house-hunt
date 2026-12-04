@@ -351,7 +351,7 @@ class HuntSync(
 
     private suspend fun pushLocal(change: LocalChange) {
         val code = savedCode() ?: return
-        if (db == null) return
+        val db = db ?: return
         when (change) {
             is LocalChange.Saved -> pushHouse(code, change.house, change.removedPhotos, change.removedFiles)
             is LocalChange.Deleted -> pushDelete(code, change.house)

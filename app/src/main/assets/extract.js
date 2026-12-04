@@ -8,7 +8,7 @@
   var doc = document;
   var out = {
     title: '', price: null, rooms: '', size: '', land: '', floor: '', address: '', city: '',
-    ownerName: '', phone: '', description: '', images: [], found: [], lat: null, lng: null
+    ownerName: '', phone: '', description: '', images: [], found: [], lat: null, lng: null, features: {}
   };
 
   // ---------- helpers ----------
@@ -214,6 +214,30 @@
     var ld = deep(o, KEYS.land);
     if (ld && typeof ld === 'object' && ld.value != null) ld = ld.value;
     setIf('land', numStr(num(ld)), 'app');
+    // Yes/no features, when the site's data has them (e.g. Yad2 "inProperty").
+    var FEAT = {
+      mamad: ['mamad', 'hasmamad', 'includesecurityroom', 'securityroom', 'saferoom', 'protectedspace', 'shelter', 'ismamad'],
+      parking: ['parking', 'hasparking', 'includeparking', 'parkingspots', 'parkingspaces', 'parkings'],
+      elevator: ['elevator', 'haselevator', 'includeelevator', 'elevators'],
+      storage: ['storage', 'warehouse', 'includewarehouse', 'hasstorage', 'includestorage'],
+      balcony: ['balcony', 'hasbalcony', 'includebalcony', 'balconies', 'balconiescount'],
+      renovated: ['renovated', 'isrenovated', 'includerenovated'],
+      accessible: ['accessibility', 'includeaccessibility', 'accessible', 'disabledaccess', 'isaccessible'],
+      ac: ['airconditioner', 'includeairconditioner', 'aircondition', 'airconditioning', 'hasairconditioner'],
+      solar: ['boiler', 'sunheater', 'includeboiler', 'solarheater', 'solarwaterheater'],
+      bars: ['bars', 'includebars', 'windowbars'],
+      furniture: ['furniture', 'furnished', 'includefurniture', 'isfurnished'],
+    };
+    Object.keys(FEAT).forEach(function (f) {
+      var v = deep(o, FEAT[f], 3);
+      if (v == null || typeof v === 'object') return;
+      var yes = v === true || v === 'true' || v === 'כן' || v === 'yes' || (typeof v === 'number' && v > 0);
+      var no = v === false || v === 'false' || v === 'לא' || v === 'no' || v === 0;
+      if (yes) out.features[f] = 'yes'; else if (no) out.features[f] = 'no';
+    });
+    var ga = deep(o, ['gardenarea', 'garden'], 3);
+    if (typeof ga === 'number' || typeof ga === 'boolean') out.features.garden = (ga === true || ga > 0) ? 'yes' : 'no';
+
     var co = deep(o, ['coordinates', 'coords', 'geo', 'geolocation', 'location', 'position', 'latlng', 'point'], 3);
     var geoHolders = [o, co, co && co.coordinates].filter(function (x) { return x && typeof x === 'object'; });
     for (var gh = 0; gh < geoHolders.length && out.lat == null; gh++) {
