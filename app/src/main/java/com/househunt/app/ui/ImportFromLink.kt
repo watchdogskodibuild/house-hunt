@@ -90,6 +90,8 @@ data class ListingData(
     val phone: String,
     val description: String,
     val images: List<String>,
+    val lat: Double? = null,
+    val lng: Double? = null,
 ) {
     val isEmpty: Boolean
         get() = price == null && rooms.isBlank() && size.isBlank() && land.isBlank() && floor.isBlank() && address.isBlank() &&
@@ -115,6 +117,8 @@ data class ListingData(
                 phone = o.optString("phone").trim(),
                 description = o.optString("description").trim(),
                 images = if (imgs == null) emptyList() else (0 until imgs.length()).map { imgs.optString(it) }.filter { it.isNotBlank() },
+                lat = if (o.isNull("lat")) null else o.optDouble("lat").takeIf { !it.isNaN() },
+                lng = if (o.isNull("lng")) null else o.optDouble("lng").takeIf { !it.isNaN() },
             )
         }.getOrNull()
     }
@@ -385,6 +389,7 @@ fun ImportReviewDialog(
         "עיר" to data.city,
         "איש קשר" to data.ownerName,
         "טלפון" to data.phone,
+        "מיקום" to if (data.lat != null) "נמצא מיקום מדויק במודעה" else "",
     ).filter { it.second.isNotBlank() }
 
     fun apply(save: Boolean) {

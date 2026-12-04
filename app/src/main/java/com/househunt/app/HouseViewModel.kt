@@ -18,6 +18,9 @@ import com.househunt.app.data.House
 import com.househunt.app.data.HouseRepository
 import com.househunt.app.sync.HuntSync
 import com.househunt.app.sync.SyncState
+import com.househunt.app.ui.cityName
+import com.househunt.app.ui.neighborhood
+import com.househunt.app.ui.parseCoordinates
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.io.File
@@ -57,23 +60,96 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
         try {
             for (h in list) {
                 val key = h.fullAddress
-                if (key.isBlank() || key == h.geoKey || !geoTried.add("${h.id}|$key")) continue
-                val point = geocode(key) ?: continue
-                repo.setLocation(h.id, point.first, point.second, key)?.let { sync.pushLocation(it) }
+                // Look up new or changed addresses, and redo positions found by the older, less careful lookup.
+                val needed = key.isNotBlank() && (key != h.geoKey || h.geoSource.isBlank())
+                if (!needed || !geoTried.add("${h.id}|$key")) continue
+                val found = geocode(h) ?: continue
+                repo.setLocation(h.id, found.lat, found.lng, key, found.precision)?.let { sync.pushLocation(it) }
             }
         } finally {
             locating = false
         }
     }
 
+    private data class GeoHit(val lat: Double, val lng: Double, val precision: String) {
+        val rank get() = when (precision) { "exact" -> 3; "street" -> 2; else -> 1 }
+    }
+
+    /**
+     * Finds a house on the map. Tries "street, city" first (the neighborhood often confuses the lookup),
+     * then adds the neighborhood, then falls back to the neighborhood or city. Results are limited to Israel
+     * and graded: exact (house number matched), street, or approx (area only).
+     */
     @Suppress("DEPRECATION")
-    private suspend fun geocode(address: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+    private suspend fun geocode(h: House): GeoHit? = withContext(Dispatchers.IO) {
         runCatching {
             val geocoder = Geocoder(getApplication(), Locale("iw", "IL"))
-            val hit = geocoder.getFromLocationName("$address, ישראל", 1)?.firstOrNull()
-                ?: geocoder.getFromLocationName(address, 1)?.firstOrNull()
-            hit?.let { it.latitude to it.longitude }
+            val street = h.address.trim()
+            val city = h.cityName
+            val hood = h.neighborhood
+            val queries = listOfNotNull(
+                if (street.isNotBlank() && city.isNotBlank()) "$street, $city" else null,
+                if (street.isNotBlank() && hood.isNotBlank() && city.isNotBlank()) "$street, $hood, $city" else null,
+                if (street.isNotBlank() && city.isBlank()) street else null,
+                if (hood.isNotBlank() && city.isNotBlank()) "$hood, $city" else null,
+                city.ifBlank { null },
+            ).distinct()
+            val houseNo = Regex("""\d+""").find(street)?.value
+            var best: GeoHit? = null
+            for (q in queries) {
+                val results = geocoder.getFromLocationName(q, 5, 29.4, 34.2, 33.4, 35.95).orEmpty()
+                for (a in results) {
+                    // Skip results in another town with a street of the same name.
+                    val locality = a.locality.orEmpty()
+                    if (city.isNotBlank() && locality.isNotBlank() && !locality.contains(city) && !city.contains(locality)) continue
+                    val precision = when {
+                        a.thoroughfare != null && houseNo != null && (a.subThoroughfare == houseNo || a.featureName == houseNo) -> "exact"
+                        a.thoroughfare != null && street.isNotBlank() -> "street"
+                        else -> "approx"
+                    }
+                    val hit = GeoHit(a.latitude, a.longitude, precision)
+                    if (best == null || hit.rank > best.rank) best = hit
+                    if (precision == "exact") return@runCatching hit
+                }
+                if (best != null && best.rank >= 2) break
+            }
+            best
         }.getOrNull()
+    }
+
+    /** Saves a position the user picked by hand. It stays until the address changes. */
+    fun setManualLocation(house: House, lat: Double, lng: Double) {
+        viewModelScope.launch {
+            repo.setLocation(house.id, lat, lng, house.fullAddress, "manual")?.let { sync.pushLocation(it) }
+        }
+    }
+
+    /**
+     * Reads a position from a Google Maps link or "lat, lng" text.
+     * Short links (maps.app.goo.gl) are followed to the full address first.
+     */
+    suspend fun resolveMapsLink(text: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+        parseCoordinates(text)?.let { return@withContext it }
+        var url = Regex("""https?://\S+""").find(text)?.value ?: return@withContext null
+        repeat(6) {
+            val next = runCatching {
+                val conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = false
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) Mobile")
+                }
+                try {
+                    conn.responseCode
+                    conn.getHeaderField("Location")
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull() ?: return@withContext null
+            url = java.net.URL(java.net.URL(url), next).toString()
+            parseCoordinates(java.net.URLDecoder.decode(url, "UTF-8"))?.let { return@withContext it }
+        }
+        null
     }
 
     fun updateUserName(name: String) {

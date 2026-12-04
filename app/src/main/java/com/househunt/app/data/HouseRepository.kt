@@ -111,13 +111,13 @@ class HouseRepository(private val context: Context) {
     }
 
     /** Stores where a house is on the map. Not an edit: who/when edited stays the same. */
-    suspend fun setLocation(id: String, lat: Double?, lng: Double?, key: String): House? = withContext(Dispatchers.IO) {
+    suspend fun setLocation(id: String, lat: Double?, lng: Double?, key: String, source: String): House? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val old = _houses.value.firstOrNull { it.id == id }
             if (old == null) {
                 null
             } else {
-                val updated = old.copy(lat = lat, lng = lng, geoKey = key)
+                val updated = old.copy(lat = lat, lng = lng, geoKey = key, geoSource = source)
                 write(updated, emptyList())
                 updated
             }

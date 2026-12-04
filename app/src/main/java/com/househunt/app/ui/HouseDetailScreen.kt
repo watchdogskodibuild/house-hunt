@@ -96,6 +96,7 @@ fun HouseDetailScreen(
     var viewerStart by remember { mutableStateOf<Int?>(null) }
     var shareMenu by remember { mutableStateOf(false) }
     var moreMenu by remember { mutableStateOf(false) }
+    var fixLocation by remember { mutableStateOf(false) }
 
     if (house == null) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
@@ -177,7 +178,24 @@ fun HouseDetailScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (house.fullAddress.isNotBlank()) {
+                        if (house.lat != null) {
+                            val (label, good) = when (house.geoSource) {
+                                "listing" -> "המיקום נלקח מהמודעה" to true
+                                "manual" -> "המיקום סומן ידנית" to true
+                                "exact" -> "מיקום מדויק לפי הכתובת" to true
+                                "street" -> "מיקום לפי הרחוב. אם הסיכה לא על הבית, תקנו" to false
+                                else -> "מיקום משוער בלבד. כדאי לתקן" to false
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(if (good) Color(0xFF2E9D5B) else Palette.Brass))
+                                Spacer(Modifier.width(8.dp))
+                                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        TextButton(onClick = { fixLocation = true }) {
+                            Text(if (house.lat == null) "סימון הבית על המפה" else "תיקון המיקום")
+                        }
+                        if (house.fullAddress.isNotBlank() || house.lat != null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 ContactButton("Google Maps", Icons.Filled.Map, Color(0xFF3D5A73), Modifier.weight(1f)) { context.openGoogleMaps(house) }
                                 ContactButton("Waze", Icons.Filled.Navigation, Color(0xFF1F7A8C), Modifier.weight(1f)) { context.openWaze(house) }
@@ -316,6 +334,10 @@ fun HouseDetailScreen(
                 }
             }
         }
+    }
+
+    if (fixLocation) {
+        LocationPickerDialog(house, vm) { fixLocation = false }
     }
 
     if (confirmDelete) {

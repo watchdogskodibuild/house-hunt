@@ -226,8 +226,8 @@ class HuntSync(
                 local == null || remote.updatedAt > local.updatedAt -> repo.applyRemote(remote)
                 local.updatedAt > remote.updatedAt -> scope.launch { pushHouse(code, local, emptyList()) }
                 // Same edit, but the other side found the map position: take it.
-                remote.geoKey.isNotBlank() && (remote.geoKey != local.geoKey || remote.lat != local.lat || remote.lng != local.lng) ->
-                    repo.applyRemote(local.copy(lat = remote.lat, lng = remote.lng, geoKey = remote.geoKey))
+                remote.geoKey.isNotBlank() && (remote.geoKey != local.geoKey || remote.lat != local.lat || remote.lng != local.lng || remote.geoSource != local.geoSource) ->
+                    repo.applyRemote(local.copy(lat = remote.lat, lng = remote.lng, geoKey = remote.geoKey, geoSource = remote.geoSource))
             }
             // Houses added from the PC dashboard carry photo links; one phone downloads them.
             val pending = (doc.get("photoUrls") as? List<*>)?.mapNotNull { it as? String }.orEmpty()
@@ -351,7 +351,7 @@ class HuntSync(
         val code = savedCode() ?: return
         val db = db ?: return
         db.collection("hunts").document(code).collection("houses").document(house.id)
-            .set(mapOf("lat" to house.lat, "lng" to house.lng, "geoKey" to house.geoKey), SetOptions.merge())
+            .set(mapOf("lat" to house.lat, "lng" to house.lng, "geoKey" to house.geoKey, "geoSource" to house.geoSource), SetOptions.merge())
     }
 
     private fun isUploaded(name: String) = prefs.getStringSet("uploaded", emptySet())!!.contains(name)

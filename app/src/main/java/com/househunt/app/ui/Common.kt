@@ -72,6 +72,23 @@ fun shortPrice(price: Long?): String {
     }
 }
 
+/** Finds coordinates in a Google Maps / Waze link or plain "32.08, 34.81" text. Only places in Israel count. */
+fun parseCoordinates(text: String): Pair<Double, Double>? {
+    val patterns = listOf(
+        Regex("""!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)"""),
+        Regex("""[?&](?:q|ll|query|destination|center|daddr)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)"""),
+        Regex("""@(-?\d+\.\d+),(-?\d+\.\d+)"""),
+        Regex("""^\s*(-?\d{2}\.\d+)\s*,\s*(-?\d{2}\.\d+)\s*$"""),
+    )
+    for (p in patterns) {
+        val m = p.find(text) ?: continue
+        val lat = m.groupValues[1].toDoubleOrNull() ?: continue
+        val lng = m.groupValues[2].toDoubleOrNull() ?: continue
+        if (lat in 29.3..33.5 && lng in 34.2..35.95) return lat to lng
+    }
+    return null
+}
+
 /** The city part of "neighborhood, city" (the last part). */
 val House.cityName: String
     get() = city.split(',').map { it.trim() }.lastOrNull { it.isNotEmpty() }.orEmpty()

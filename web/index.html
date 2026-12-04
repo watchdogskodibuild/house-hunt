@@ -322,7 +322,7 @@ function firestoreStore() {
     },
     async deletePhoto(name) { await deleteDoc(doc(db, "hunts", code, "photos", name)).catch(() => {}); },
     // A found map position isn't an edit, so who/when edited stays the same.
-    async setLocation(h, lat, lng, key) { await setDoc(doc(db, "hunts", code, "houses", h.id), { lat, lng, geoKey: key }, { merge: true }); },
+    async setLocation(h, lat, lng, key, source) { await setDoc(doc(db, "hunts", code, "houses", h.id), { lat, lng, geoKey: key, geoSource: source }, { merge: true }); },
     async photoURL(name) {
       if (photoCache.has(name)) return photoCache.get(name);
       const p = getDoc(doc(db, "hunts", code, "photos", name)).then((d) => {
@@ -585,16 +585,52 @@ async function locateMissing() {
   try {
     for (const h of S.houses) {
       const key = fullAddress(h);
-      if (!key || key === h.geoKey || geoTried.has(h.id + "|" + key)) continue;
+      if (!key || (key === h.geoKey && h.geoSource) || geoTried.has(h.id + "|" + key)) continue;
       geoTried.add(h.id + "|" + key);
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=il&accept-language=he&q=${encodeURIComponent(key)}`;
-        const hit = (await (await fetch(url)).json())[0];
-        if (hit) await store.setLocation(h, Number(hit.lat), Number(hit.lon), key);
-      } catch (e) { console.warn("geocode", e); }
-      await new Promise((r) => setTimeout(r, 1200)); // OpenStreetMap asks for at most one lookup a second
+      const hit = await geocode(h);
+      if (hit) await store.setLocation(h, hit.lat, hit.lng, key, hit.precision).catch((e) => console.warn(e));
     }
   } finally { geoBusy = false; }
+}
+
+/** Street + city first (the neighborhood confuses the lookup), then wider. Graded exact / street / approx. */
+async function geocode(h) {
+  const street = (h.address || "").trim(), city = cityOf(h), hood = hoodOf(h);
+  const base = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&countrycodes=il&accept-language=he";
+  const tries = [];
+  if (street && city) tries.push(`${base}&street=${encodeURIComponent(street)}&city=${encodeURIComponent(city)}`);
+  if (street && city) tries.push(`${base}&q=${encodeURIComponent(street + ", " + city)}`);
+  if (street && hood && city) tries.push(`${base}&q=${encodeURIComponent(street + ", " + hood + ", " + city)}`);
+  if (hood && city) tries.push(`${base}&q=${encodeURIComponent(hood + ", " + city)}`);
+  if (city) tries.push(`${base}&city=${encodeURIComponent(city)}`);
+  if (!city && street) tries.push(`${base}&q=${encodeURIComponent(street)}`);
+  const rank = { exact: 3, street: 2, approx: 1 };
+  let best = null;
+  for (const url of tries) {
+    try {
+      const results = await (await fetch(url)).json();
+      for (const r of results) {
+        const t = r.addresstype || r.type || "";
+        const precision = ["house", "building", "residential"].includes(t) && /\d/.test(street) ? "exact"
+          : ["road", "street", "pedestrian", "living_street", "residential"].includes(t) || r.category === "highway" ? "street" : "approx";
+        const hit = { lat: Number(r.lat), lng: Number(r.lon), precision };
+        if (!best || rank[precision] > rank[best.precision]) best = hit;
+      }
+    } catch (e) { console.warn("geocode", e); }
+    await new Promise((r) => setTimeout(r, 1100)); // OpenStreetMap asks for at most one lookup a second
+    if (best && rank[best.precision] >= 2) break;
+  }
+  return best;
+}
+
+/** Coordinates from a Google Maps / Waze link or "32.08, 34.81". Only places in Israel. */
+function parseCoords(text) {
+  const t = decodeURIComponent(text || "");
+  const m = t.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) || t.match(/[?&](?:q|ll|query|destination|center|daddr)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/)
+    || t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || t.match(/^\s*(-?\d{2}\.\d+)\s*,\s*(-?\d{2}\.\d+)\s*$/);
+  if (!m) return null;
+  const lat = Number(m[1]), lng = Number(m[2]);
+  return lat > 29.3 && lat < 33.5 && lng > 34.2 && lng < 35.95 ? { lat, lng } : null;
 }
 
 function renderTable(root, list) {
@@ -667,6 +703,7 @@ function openDrawer(house, imported) {
     if (imported.url && !(h.links || []).includes(imported.url)) h.links = [...(h.links || []), imported.url];
     h.photoUrls = [...(h.photoUrls || []), ...(imported.images || [])];
     h.pageUrl = imported.url || "";
+    if (imported.lat != null && imported.lng != null) { h.lat = imported.lat; h.lng = imported.lng; h.geoSource = "listing"; }
   }
   const removedPhotos = [];
   // Imported listing photos: only the main one starts selected; click others to add them.
@@ -823,6 +860,7 @@ function openDrawer(house, imported) {
   $("#d-save").onclick = async () => {
     if (!h.title && !h.address) return toast("קודם הוסיפו שם או כתובת");
     h.photoUrls = (h.photoUrls || []).filter((u) => picked.has(u));
+    if (h.geoSource === "listing" || h.geoSource === "manual") h.geoKey = fullAddress(h);
     $("#d-save").disabled = true;
     try {
       await saveHouse(h);
@@ -850,21 +888,61 @@ function openDrawer(house, imported) {
     if (!withNotes && h.notes === imported.description) h.notes = "";
     ta.value = h.notes || "";
   };
-  // Location: mini map + Google Maps / Waze
+  // Location: mini map + Google Maps / Waze, and fixing the pin by hand
   const mm = $("#d-minimap");
-  if (h.lat != null && h.lng != null && typeof L !== "undefined") {
-    mm.innerHTML = `<div id="mini" class="minimap" dir="ltr"></div>`;
-    const mini = L.map("mini", { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
-      .setView([h.lat, h.lng], 15);
+  const precisionText = { listing: ["המיקום נלקח מהמודעה", true], manual: ["המיקום סומן ידנית", true], exact: ["מיקום מדויק לפי הכתובת", true],
+    street: ["מיקום לפי הרחוב. אם הסיכה לא על הבית, תקנו", false], approx: ["מיקום משוער בלבד. כדאי לתקן", false] };
+  function drawLocation(fixing) {
+    if (typeof L === "undefined") return;
+    const has = h.lat != null && h.lng != null;
+    const [ptxt, good] = precisionText[h.geoSource] || ["מיקום משוער בלבד. כדאי לתקן", false];
+    mm.innerHTML = (has || fixing ? `<div id="mini" class="minimap" dir="ltr" style="${fixing ? "height:320px" : ""}"></div>` : `<p class="meta" style="margin:0">${fullAddress(h) ? "מחפשים את המיקום לפי הכתובת. הוא יופיע כאן אחרי השמירה." : "הוסיפו כתובת כדי לראות את הבית על המפה."}</p>`)
+      + (has && !fixing ? `<p class="meta" style="margin:6px 0 0"><span class="dot" style="background:${good ? "#2E9D5B" : "var(--brass)"}"></span> ${ptxt}</p>` : "")
+      + (fixing ? `<p class="meta" style="margin:6px 0">לחצו על המפה או גררו את הסיכה למקום של הבית.</p>
+          <div class="row"><input class="input" id="d-maplink" placeholder="או הדביקו קישור מגוגל מפות / קואורדינטות" dir="ltr"><button class="btn small" id="d-uselink">שימוש</button></div>
+          <div class="row" style="margin-top:8px"><button class="btn small primary" id="d-savepin">שמירת המיקום</button><button class="btn small" id="d-cancelpin">ביטול</button></div>`
+        : `<button class="btn small" id="d-fixpin" style="margin-top:8px">${has ? "תיקון המיקום" : "סימון הבית על המפה"}</button>`);
+    if (!has && !fixing) { $("#d-fixpin").onclick = () => drawLocation(true); return; }
+    const center = has ? [h.lat, h.lng] : [31.95, 34.85];
+    const opts = fixing ? {} : { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false };
+    const mini = L.map("mini", opts).setView(center, has ? (fixing ? 17 : 15) : 8);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(mini);
-    L.marker([h.lat, h.lng], { icon: pinIcon(h) }).addTo(mini);
     setTimeout(() => mini.invalidateSize(), 60);
-  } else {
-    mm.innerHTML = `<p class="meta" style="margin:0">${fullAddress(h) ? "מחפשים את המיקום לפי הכתובת. הוא יופיע כאן אחרי השמירה." : "הוסיפו כתובת כדי לראות את הבית על המפה."}</p>`;
+    if (!fixing) {
+      L.marker(center, { icon: pinIcon(h) }).addTo(mini);
+      $("#d-fixpin").onclick = () => drawLocation(true);
+      return;
+    }
+    let pending = has ? { lat: h.lat, lng: h.lng } : null;
+    const hereIcon = L.divIcon({ className: "pin-wrap", iconSize: null, html: '<span class="pin" style="cursor:grab">הבית כאן</span>' });
+    let marker = pending ? L.marker(center, { draggable: true, icon: hereIcon }).addTo(mini) : null;
+    const place = (lat, lng) => {
+      pending = { lat, lng };
+      if (marker) marker.setLatLng([lat, lng]); else marker = L.marker([lat, lng], { draggable: true, icon: hereIcon }).addTo(mini);
+      marker.off("dragend").on("dragend", (e) => { const p = e.target.getLatLng(); pending = { lat: p.lat, lng: p.lng }; });
+    };
+    if (marker) place(h.lat, h.lng);
+    mini.on("click", (e) => place(e.latlng.lat, e.latlng.lng));
+    $("#d-uselink").onclick = () => {
+      const p = parseCoords($("#d-maplink").value);
+      if (!p) return toast(/goo\.gl|maps\.app/.test($("#d-maplink").value) ? "קישור מקוצר: פתחו אותו בדפדפן והעתיקו את הכתובת המלאה" : "לא מצאנו מיקום בקישור");
+      place(p.lat, p.lng); mini.setView([p.lat, p.lng], 17);
+    };
+    $("#d-cancelpin").onclick = () => drawLocation(false);
+    $("#d-savepin").onclick = async () => {
+      if (!pending) return toast("לחצו על המפה כדי לסמן את הבית");
+      h.lat = pending.lat; h.lng = pending.lng; h.geoSource = "manual"; h.geoKey = fullAddress(h);
+      if (!isNew) {
+        try { await store.setLocation(h, h.lat, h.lng, h.geoKey, "manual"); toast("המיקום נשמר"); } catch (e) { toast("השמירה נכשלה"); }
+      }
+      drawLocation(false); $("#d-nav").innerHTML = navHtml();
+    };
   }
-  $("#d-nav").innerHTML = fullAddress(h) || h.lat != null
+  const navHtml = () => fullAddress(h) || h.lat != null
     ? `<a href="${esc(gmapsUrl(h))}" target="_blank" rel="noopener" style="background:#3D5A73">Google Maps</a><a href="${esc(wazeUrl(h))}" target="_blank" rel="noopener" style="background:#1F7A8C">Waze</a>`
     : "";
+  drawLocation(false);
+  $("#d-nav").innerHTML = navHtml();
   refresh(); renderGallery();
   ov.querySelector('[data-k="title"]').focus({ preventScroll: true });
 }

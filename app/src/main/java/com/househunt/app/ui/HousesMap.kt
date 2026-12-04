@@ -158,3 +158,88 @@ private fun pinBitmap(context: Context, h: House): Bitmap {
     c.drawText(text, padH, y, paint)
     return bmp
 }
+
+/**
+ * A map for choosing a point: tap anywhere to move the pin there. [point] is the current choice.
+ * [focus] changes re-center the map (e.g. after pasting a Google Maps link).
+ */
+@Composable
+fun PickerMap(
+    point: Pair<Double, Double>?,
+    focus: Int,
+    modifier: Modifier = Modifier,
+    onPick: (Double, Double) -> Unit,
+) {
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val fit = remember { FitState() }
+    val mapView = remember {
+        Configuration.getInstance().apply {
+            userAgentValue = context.packageName
+            osmdroidBasePath = File(context.cacheDir, "osmdroid")
+            osmdroidTileCache = File(context.cacheDir, "osmdroid/tiles")
+        }
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+            isTilesScaledToDpi = true
+            minZoomLevel = 6.0
+            controller.setZoom(if (point != null) 17.0 else 8.0)
+            controller.setCenter(point?.let { GeoPoint(it.first, it.second) } ?: GeoPoint(31.95, 34.85))
+        }
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> mapView.onResume()
+                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        mapView.onResume()
+        onDispose {
+            lifecycle.removeObserver(observer)
+            mapView.onPause()
+            mapView.onDetach()
+        }
+    }
+    AndroidView(
+        factory = { mapView },
+        modifier = modifier,
+        update = { mv ->
+            mv.overlays.clear()
+            mv.overlays.add(
+                org.osmdroid.views.overlay.MapEventsOverlay(object : org.osmdroid.events.MapEventsReceiver {
+                    override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
+                        onPick(p.latitude, p.longitude)
+                        return true
+                    }
+
+                    override fun longPressHelper(p: GeoPoint): Boolean = false
+                }),
+            )
+            if (point != null) {
+                mv.overlays.add(
+                    Marker(mv).apply {
+                        position = GeoPoint(point.first, point.second)
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        setOnMarkerClickListener { _, _ -> true }
+                    },
+                )
+            }
+            val key = focus.toString()
+            if (key != fit.key) {
+                fit.key = key
+                if (point != null && focus > 0) {
+                    mv.post {
+                        mv.controller.setZoom(17.0)
+                        mv.controller.setCenter(GeoPoint(point.first, point.second))
+                    }
+                }
+            }
+            mv.invalidate()
+        },
+    )
+}

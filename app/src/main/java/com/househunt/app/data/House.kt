@@ -43,6 +43,8 @@ data class House(
     val lat: Double? = null,
     val lng: Double? = null,
     val geoKey: String = "",
+    /** How the position was found: listing, manual, exact, street or approx. */
+    val geoSource: String = "",
 ) {
     /** Name to show in lists: the title, else the address, else a placeholder. */
     val displayName: String
@@ -78,6 +80,7 @@ data class House(
             put("lng", lng)
         }
         put("geoKey", geoKey)
+        put("geoSource", geoSource)
     }
 
     /** Shape stored in the shared (synced) hunt. */
@@ -106,6 +109,7 @@ data class House(
         "lat" to lat,
         "lng" to lng,
         "geoKey" to geoKey,
+        "geoSource" to geoSource,
         "deleted" to false,
     )
 
@@ -135,6 +139,7 @@ data class House(
             lat = if (o.has("lat") && !o.isNull("lat")) o.optDouble("lat") else null,
             lng = if (o.has("lng") && !o.isNull("lng")) o.optDouble("lng") else null,
             geoKey = o.optString("geoKey"),
+            geoSource = o.optString("geoSource"),
         )
 
         fun fromMap(id: String, m: Map<String, Any?>): House {
@@ -166,6 +171,7 @@ data class House(
                 lat = (m["lat"] as? Number)?.toDouble(),
                 lng = (m["lng"] as? Number)?.toDouble(),
                 geoKey = str("geoKey"),
+                geoSource = str("geoSource"),
             )
         }
 

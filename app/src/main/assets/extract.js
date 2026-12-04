@@ -8,7 +8,7 @@
   var doc = document;
   var out = {
     title: '', price: null, rooms: '', size: '', land: '', floor: '', address: '', city: '',
-    ownerName: '', phone: '', description: '', images: [], found: []
+    ownerName: '', phone: '', description: '', images: [], found: [], lat: null, lng: null
   };
 
   // ---------- helpers ----------
@@ -64,6 +64,22 @@
     out.images.push(u);
   }
 
+  // Map position: only accepted when it falls inside Israel (keeps out "0,0" and office addresses abroad).
+  function setGeo(lat, lng, source) {
+    lat = parseFloat(lat); lng = parseFloat(lng);
+    if (!(lat > 29.3 && lat < 33.5 && lng > 34.2 && lng < 35.95)) return false;
+    if (out.lat == null) { out.lat = lat; out.lng = lng; out.found.push('geo:' + source); }
+    return true;
+  }
+  function geoFromUrl(u) {
+    if (!u) return false;
+    u = decodeURIComponent(String(u));
+    var m = u.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/) ||
+      u.match(/[?&](?:q|ll|query|destination|center|daddr)=(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/) ||
+      u.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+    return m ? setGeo(m[1], m[2], 'maplink') : false;
+  }
+
   // ---------- 1. JSON-LD (schema.org) ----------
   var ldNodes = [];
   doc.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) {
@@ -107,6 +123,9 @@
     }
     if (n.telephone) setIf('phone', txt(n.telephone), 'jsonld');
     [].concat(n.image || [], n.photo || []).forEach(addImage);
+    var g = n.geo || (n.location && n.location.geo) || (addr && addr.geo);
+    if (g) setGeo(g.latitude, g.longitude, 'jsonld');
+    if (n.latitude && n.longitude) setGeo(n.latitude, n.longitude, 'jsonld');
   });
 
   // ---------- 2. Embedded app JSON (Next.js __NEXT_DATA__, Nuxt, other JSON blobs) ----------
@@ -195,6 +214,14 @@
     var ld = deep(o, KEYS.land);
     if (ld && typeof ld === 'object' && ld.value != null) ld = ld.value;
     setIf('land', numStr(num(ld)), 'app');
+    var co = deep(o, ['coordinates', 'coords', 'geo', 'geolocation', 'location', 'position', 'latlng', 'point'], 3);
+    var geoHolders = [o, co, co && co.coordinates].filter(function (x) { return x && typeof x === 'object'; });
+    for (var gh = 0; gh < geoHolders.length && out.lat == null; gh++) {
+      var c = geoHolders[gh];
+      if (Array.isArray(c) && c.length === 2) { setGeo(c[1], c[0], 'app') || setGeo(c[0], c[1], 'app'); continue; }
+      var la = pick(c, ['latitude', 'lat']), lo = pick(c, ['longitude', 'lng', 'lon', 'long']);
+      if (la != null && lo != null) setGeo(la, lo, 'app');
+    }
     var fl = deep(o, KEYS.floor);
     if (fl != null) setIf('floor', txt(fl) === '0' ? 'קרקע' : txt(fl), 'app');
     if (typeof o.address === 'string') setIf('address', clean(o.address), 'app');
@@ -220,6 +247,14 @@
     var cover = deep(o, ['coverimage', 'mainimage', 'image', 'thumbnail'], 1);
     if (cover) addImage(cover);
   }
+
+  // ---------- Map position from meta tags and embedded map links ----------
+  setGeo(meta(['place:location:latitude', 'og:latitude', 'latitude']), meta(['place:location:longitude', 'og:longitude', 'longitude']), 'meta');
+  var gp = meta(['geo.position', 'ICBM']);
+  if (gp) { var gpp = gp.split(/[;,]/); setGeo(gpp[0], gpp[1], 'meta'); }
+  doc.querySelectorAll('a[href*="maps"], iframe[src*="maps"], img[src*="staticmap"], a[href*="waze.com"]').forEach(function (el) {
+    if (out.lat == null) geoFromUrl(el.getAttribute('href') || el.getAttribute('src'));
+  });
 
   // ---------- 3. Open Graph / meta ----------
   setIf('title', meta(['og:title', 'twitter:title']), 'meta');

@@ -111,6 +111,8 @@ fun HouseEditScreen(
     // Import-from-link flow: prompt for URL -> browse page -> review -> fill in.
     var askUrl by remember { mutableStateOf(false) }
     var browseUrl by rememberSaveable { mutableStateOf(importUrl) }
+    var importedLat by rememberSaveable { mutableStateOf<Double?>(null) }
+    var importedLng by rememberSaveable { mutableStateOf<Double?>(null) }
     var found by remember { mutableStateOf<ListingData?>(null) }
     var saveWhenPhotosDone by remember { mutableStateOf(false) }
 
@@ -130,7 +132,14 @@ fun HouseEditScreen(
         links = links.lines().map { it.trim() }.filter { it.isNotEmpty() },
         notes = notes.trim(),
         photos = photos.toList(),
-    )
+    ).let { h ->
+        // A position read from the listing is the most accurate one we can get.
+        if (importedLat != null && importedLng != null) {
+            h.copy(lat = importedLat, lng = importedLng, geoKey = h.fullAddress, geoSource = "listing")
+        } else {
+            h
+        }
+    }
 
     val dirty = build().copy(updatedAt = original.updatedAt) != original
 
@@ -165,6 +174,10 @@ fun HouseEditScreen(
 
     fun applyImport(d: ListingData, overwrite: Boolean, images: List<String>, withNotes: Boolean) {
         fun take(current: String, new: String): String = if (new.isNotBlank() && (overwrite || current.isBlank())) new else current
+        if (d.lat != null && d.lng != null) {
+            importedLat = d.lat
+            importedLng = d.lng
+        }
         title = take(title, d.title)
         address = take(address, d.address)
         city = take(city, d.city)
