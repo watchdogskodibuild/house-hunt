@@ -15,7 +15,12 @@ import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.SetOptions
 import com.househunt.app.BuildConfig
+import com.househunt.app.data.Comment
+import com.househunt.app.data.CostSettings
 import com.househunt.app.data.House
+import com.househunt.app.data.HouseFile
+import com.househunt.app.data.Place
+import com.househunt.app.notify.Notify
 import com.househunt.app.data.HouseRepository
 import com.househunt.app.data.LocalChange
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +88,7 @@ class HuntSync(
 
     private var houseListener: ListenerRegistration? = null
     private var huntListener: ListenerRegistration? = null
+    private var commentListener: ListenerRegistration? = null
     private val snapshots = Channel<QuerySnapshot>(Channel.UNLIMITED)
     private var worker: Job? = null
     private val photoMutex = Mutex()
@@ -142,8 +148,10 @@ class HuntSync(
     private fun disconnect() {
         houseListener?.remove()
         huntListener?.remove()
+        commentListener?.remove()
         houseListener = null
         huntListener = null
+        commentListener = null
         worker?.cancel()
         worker = null
     }
@@ -183,6 +191,47 @@ class HuntSync(
             @Suppress("UNCHECKED_CAST")
             val members = (snap?.get("members") as? Map<String, Any?>).orEmpty().values.mapNotNull { (it as? String)?.takeIf(String::isNotBlank) }
             _state.value = _state.value.copy(members = members.distinct())
+            // Shared places and cost assumptions: newest side wins.
+            val remoteAt = snap?.getLong("metaAt") ?: 0L
+            if (remoteAt > repo.metaAt) {
+                val places = (snap?.get("places") as? List<*>)?.mapNotNull { (it as? Map<*, *>)?.let(Place::fromMap) }.orEmpty()
+                val cost = CostSettings.fromMap(snap?.get("cost") as? Map<*, *>)
+                scope.launch { repo.applyRemoteMeta(places, cost, remoteAt) }
+            } else if (repo.metaAt > remoteAt && snap != null && !snap.metadata.hasPendingWrites()) {
+                pushMeta(code, repo.places.value, repo.cost.value, repo.metaAt)
+            }
+        }
+
+        var firstComments = true
+        commentListener = hunt.collection("comments").addSnapshotListener { snap, err ->
+            if (err != null || snap == null) return@addSnapshotListener
+            val upserts = mutableListOf<Comment>()
+            val removed = mutableSetOf<String>()
+            for (ch in snap.documentChanges) {
+                if (ch.type == DocumentChange.Type.REMOVED) {
+                    removed += ch.document.id
+                } else {
+                    val c = Comment.fromMap(ch.document.id, ch.document.data)
+                    upserts += c
+                    val isNew = repo.comments.value.none { it.id == c.id }
+                    if (!firstComments && isNew && c.by != userName && !snap.metadata.hasPendingWrites()) {
+                        val title = repo.find(c.house)?.displayName ?: "בית"
+                        Notify.newComment(appContext, c.id, c.house, c.by, title, c.text)
+                    }
+                }
+            }
+            val wasFirst = firstComments
+            firstComments = false
+            scope.launch {
+                repo.applyRemoteComments(upserts, removed)
+                if (wasFirst) {
+                    // Comments written here before joining go up now.
+                    val remoteIds = snap.documents.map { it.id }.toSet()
+                    repo.comments.value.filter { it.id !in remoteIds }.forEach { c ->
+                        hunt.collection("comments").document(c.id).set(c.toMap())
+                    }
+                }
+            }
         }
 
         var first = true
@@ -222,6 +271,9 @@ class HuntSync(
                 continue
             }
             val remote = House.fromMap(doc.id, doc.data)
+            if (!first && local == null && remote.addedBy != userName && !doc.metadata.hasPendingWrites()) {
+                Notify.newHouse(appContext, remote.id, remote.addedBy, remote.displayName)
+            }
             when {
                 local == null || remote.updatedAt > local.updatedAt -> repo.applyRemote(remote)
                 local.updatedAt > remote.updatedAt -> scope.launch { pushHouse(code, local, emptyList()) }
@@ -301,12 +353,72 @@ class HuntSync(
         val code = savedCode() ?: return
         if (db == null) return
         when (change) {
-            is LocalChange.Saved -> pushHouse(code, change.house, change.removedPhotos)
+            is LocalChange.Saved -> pushHouse(code, change.house, change.removedPhotos, change.removedFiles)
             is LocalChange.Deleted -> pushDelete(code, change.house)
+            is LocalChange.CommentAdded ->
+                runCatching { db.collection("hunts").document(code).collection("comments").document(change.comment.id).set(change.comment.toMap()).await() }
+            is LocalChange.CommentDeleted ->
+                runCatching { db.collection("hunts").document(code).collection("comments").document(change.comment.id).delete().await() }
+            is LocalChange.MetaChanged -> pushMeta(code, change.places, change.cost, change.at)
         }
     }
 
-    private suspend fun pushHouse(code: String, house: House, removedPhotos: List<String>) {
+    private fun pushMeta(code: String, places: List<Place>, cost: CostSettings, at: Long) {
+        db?.collection("hunts")?.document(code)?.set(
+            mapOf("places" to places.map { it.toMap() }, "cost" to cost.toMap(), "metaAt" to at),
+            SetOptions.merge(),
+        )
+    }
+
+    /** Documents are stored in pieces of ~700 KB (a shared record holds at most 1 MB). */
+    private suspend fun uploadDoc(code: String, houseId: String, f: HouseFile) {
+        val db = db ?: return
+        val key = "doc:${f.id}"
+        if (isUploaded(key)) return
+        val file = repo.docFile(f)
+        if (!file.exists()) return
+        val bytes = file.readBytes()
+        val ref = db.collection("hunts").document(code).collection("files").document(f.id)
+        val pieces = (bytes.indices step CHUNK).map { bytes.copyOfRange(it, minOf(it + CHUNK, bytes.size)) }.ifEmpty { listOf(ByteArray(0)) }
+        pieces.forEachIndexed { i, piece ->
+            ref.collection("chunks").document(i.toString()).set(mapOf("data" to Blob.fromBytes(piece))).await()
+        }
+        ref.set(mapOf("house" to houseId, "name" to f.name, "mime" to f.mime, "size" to f.size, "chunks" to pieces.size)).await()
+        markUploaded(key)
+    }
+
+    private fun deleteRemoteDoc(code: String, f: HouseFile) {
+        val db = db ?: return
+        val ref = db.collection("hunts").document(code).collection("files").document(f.id)
+        scope.launch {
+            runCatching {
+                val n = ref.get().await().getLong("chunks") ?: 0L
+                for (i in 0 until n) ref.collection("chunks").document(i.toString()).delete()
+                ref.delete()
+            }
+        }
+    }
+
+    /** Downloads a document someone else attached. Returns true when it's on this phone. */
+    suspend fun downloadDoc(f: HouseFile): Boolean {
+        if (repo.docFile(f).exists()) return true
+        val code = savedCode() ?: return false
+        val db = db ?: return false
+        return runCatching {
+            val ref = db.collection("hunts").document(code).collection("files").document(f.id)
+            val n = ref.get().await().getLong("chunks") ?: return@runCatching false
+            val out = java.io.ByteArrayOutputStream()
+            for (i in 0 until n) {
+                val piece = ref.collection("chunks").document(i.toString()).get().await().getBlob("data")?.toBytes() ?: return@runCatching false
+                out.write(piece)
+            }
+            repo.saveDocBytes(f, out.toByteArray())
+            markUploaded("doc:${f.id}")
+            true
+        }.getOrDefault(false)
+    }
+
+    private suspend fun pushHouse(code: String, house: House, removedPhotos: List<String>, removedFiles: List<HouseFile> = emptyList()) {
         val db = db ?: return
         val hunt = db.collection("hunts").document(code)
         try {
@@ -319,6 +431,8 @@ class HuntSync(
                     .await()
                 markUploaded(name)
             }
+            for (f in house.files) uploadDoc(code, house.id, f)
+            removedFiles.forEach { deleteRemoteDoc(code, it) }
             // Merge so fields written by the PC dashboard (like photo links) aren't wiped.
             hunt.collection("houses").document(house.id).set(house.toMap(), SetOptions.merge()).await()
             removedPhotos.forEach { hunt.collection("photos").document(it).delete() }
@@ -341,6 +455,7 @@ class HuntSync(
                 ),
             ).await()
             house.photos.forEach { hunt.collection("photos").document(it).delete() }
+            house.files.forEach { deleteRemoteDoc(code, it) }
         } catch (e: Exception) {
             Log.w(TAG, "delete failed", e)
         }
@@ -378,6 +493,11 @@ class HuntSync(
         }
 
         fun prettyCode(code: String): String = code.chunked(4).joinToString("-")
+
+        private const val CHUNK = 700_000
+
+        /** The Firebase connection used for the shared hunt (also by the background check). */
+        fun firebaseApp(context: Context): FirebaseApp? = initFirebase(context)
 
         private fun initFirebase(context: Context): FirebaseApp? {
             if (BuildConfig.FB_APP_ID.isBlank()) return null

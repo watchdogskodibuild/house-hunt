@@ -88,6 +88,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     // Live sync
     implementation(platform("com.google.firebase:firebase-bom:33.7.0"))

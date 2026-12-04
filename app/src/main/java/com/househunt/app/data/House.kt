@@ -17,6 +17,46 @@ enum class HouseStatus(val label: String) {
     }
 }
 
+/** One price the listing had, and when we saw it. */
+data class PricePoint(val price: Long, val at: Long)
+
+/** A document attached to a house (PDF, image…). Stored locally and, when shared, in pieces in the hunt. */
+data class HouseFile(val id: String, val name: String, val mime: String, val size: Long)
+
+/** Yes/no facts about a house. "features" describe the property, "checks" are what we saw on a visit. */
+object Features {
+    val property = listOf(
+        "mamad" to "ממ״ד",
+        "parking" to "חניה",
+        "elevator" to "מעלית",
+        "storage" to "מחסן",
+        "balcony" to "מרפסת",
+        "garden" to "גינה",
+        "renovated" to "משופץ",
+        "accessible" to "נגיש",
+        "ac" to "מיזוג",
+        "solar" to "דוד שמש",
+        "bars" to "סורגים",
+        "furniture" to "ריהוט",
+    )
+    val checks = listOf(
+        "light" to "תאורה טבעית טובה",
+        "aspect" to "כיווני אוויר טובים",
+        "quiet" to "שקט",
+        "noDamp" to "בלי רטיבות או עובש",
+        "noCracks" to "בלי סדקים",
+        "water" to "לחץ מים טוב",
+        "condition" to "מצב כללי טוב",
+        "neighbors" to "שכנים נעימים",
+        "streetParking" to "קל לחנות ברחוב",
+        "shops" to "קרוב לחנויות",
+        "schools" to "קרוב לבתי ספר וגנים",
+        "transit" to "תחבורה ציבורית קרובה",
+    )
+    val all = property + checks
+    fun label(key: String) = all.firstOrNull { it.first == key }?.second ?: key
+}
+
 data class House(
     val id: String = UUID.randomUUID().toString(),
     val title: String = "",
@@ -45,6 +85,15 @@ data class House(
     val geoKey: String = "",
     /** How the position was found: listing, manual, exact, street or approx. */
     val geoSource: String = "",
+    /** Feature/check key -> "yes" or "no". Missing means unknown. */
+    val features: Map<String, String> = emptyMap(),
+    /** When we're going to see it (epoch millis). */
+    val visitAt: Long? = null,
+    /** Every price this house has had, oldest first. */
+    val priceHistory: List<PricePoint> = emptyList(),
+    /** Expected renovation cost, for the cost calculator. */
+    val renovation: Long? = null,
+    val files: List<HouseFile> = emptyList(),
 ) {
     /** Name to show in lists: the title, else the address, else a placeholder. */
     val displayName: String
@@ -52,6 +101,12 @@ data class House(
 
     val fullAddress: String
         get() = listOf(address, city).filter { it.isNotBlank() }.joinToString(", ")
+
+    fun has(feature: String) = features[feature] == "yes"
+
+    /** How much the price changed at the last change (negative = dropped), or null. */
+    val lastPriceChange: Long?
+        get() = if (priceHistory.size >= 2) priceHistory.last().price - priceHistory[priceHistory.size - 2].price else null
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -81,6 +136,11 @@ data class House(
         }
         put("geoKey", geoKey)
         put("geoSource", geoSource)
+        put("features", JSONObject(features as Map<*, *>))
+        if (visitAt != null) put("visitAt", visitAt)
+        put("priceHistory", JSONArray(priceHistory.map { JSONObject().put("price", it.price).put("at", it.at) }))
+        if (renovation != null) put("renovation", renovation)
+        put("files", JSONArray(files.map { JSONObject().put("id", it.id).put("name", it.name).put("mime", it.mime).put("size", it.size) }))
     }
 
     /** Shape stored in the shared (synced) hunt. */
@@ -110,6 +170,11 @@ data class House(
         "lng" to lng,
         "geoKey" to geoKey,
         "geoSource" to geoSource,
+        "features" to features,
+        "visitAt" to visitAt,
+        "priceHistory" to priceHistory.map { mapOf("price" to it.price, "at" to it.at) },
+        "renovation" to renovation,
+        "files" to files.map { mapOf("id" to it.id, "name" to it.name, "mime" to it.mime, "size" to it.size) },
         "deleted" to false,
     )
 
@@ -140,12 +205,24 @@ data class House(
             lng = if (o.has("lng") && !o.isNull("lng")) o.optDouble("lng") else null,
             geoKey = o.optString("geoKey"),
             geoSource = o.optString("geoSource"),
+            features = o.optJSONObject("features")?.let { f -> f.keys().asSequence().associateWith { f.optString(it) } }.orEmpty(),
+            visitAt = if (o.has("visitAt") && !o.isNull("visitAt")) o.optLong("visitAt") else null,
+            priceHistory = o.optJSONArray("priceHistory")?.let { a ->
+                (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { PricePoint(it.optLong("price"), it.optLong("at")) } }
+            }.orEmpty(),
+            renovation = if (o.has("renovation") && !o.isNull("renovation")) o.optLong("renovation") else null,
+            files = o.optJSONArray("files")?.let { a ->
+                (0 until a.length()).mapNotNull { i ->
+                    a.optJSONObject(i)?.let { HouseFile(it.optString("id"), it.optString("name"), it.optString("mime"), it.optLong("size")) }
+                }
+            }.orEmpty(),
         )
 
         fun fromMap(id: String, m: Map<String, Any?>): House {
             fun str(k: String) = (m[k] as? String).orEmpty()
             fun long(k: String) = (m[k] as? Number)?.toLong()
             fun strings(k: String) = (m[k] as? List<*>)?.mapNotNull { it as? String }?.filter { it.isNotBlank() } ?: emptyList()
+            fun maps(k: String) = (m[k] as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
             return House(
                 id = id,
                 title = str("title"),
@@ -172,6 +249,18 @@ data class House(
                 lng = (m["lng"] as? Number)?.toDouble(),
                 geoKey = str("geoKey"),
                 geoSource = str("geoSource"),
+                features = (m["features"] as? Map<*, *>)?.entries
+                    ?.mapNotNull { (k, v) -> if (k is String && v is String) k to v else null }?.toMap().orEmpty(),
+                visitAt = long("visitAt"),
+                priceHistory = maps("priceHistory").mapNotNull { p ->
+                    val price = (p["price"] as? Number)?.toLong() ?: return@mapNotNull null
+                    PricePoint(price, (p["at"] as? Number)?.toLong() ?: 0L)
+                },
+                renovation = long("renovation"),
+                files = maps("files").mapNotNull { f ->
+                    val fid = f["id"] as? String ?: return@mapNotNull null
+                    HouseFile(fid, f["name"] as? String ?: "file", f["mime"] as? String ?: "application/octet-stream", (f["size"] as? Number)?.toLong() ?: 0L)
+                },
             )
         }
 
@@ -179,5 +268,68 @@ data class House(
             if (this == null) return emptyList()
             return (0 until length()).map { optString(it) }.filter { it.isNotBlank() }
         }
+    }
+}
+
+/** A comment someone in the hunt wrote on a house. */
+data class Comment(val id: String, val house: String, val by: String, val at: Long, val text: String) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("house", house).put("by", by).put("at", at).put("text", text)
+    fun toMap(): Map<String, Any?> = mapOf("house" to house, "by" to by, "at" to at, "text" to text)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Comment(o.optString("id"), o.optString("house"), o.optString("by"), o.optLong("at"), o.optString("text"))
+        fun fromMap(id: String, m: Map<String, Any?>) = Comment(
+            id,
+            m["house"] as? String ?: "",
+            m["by"] as? String ?: "",
+            (m["at"] as? Number)?.toLong() ?: 0L,
+            m["text"] as? String ?: "",
+        )
+    }
+}
+
+/** A place that matters to us (work, parents…), for distances. */
+data class Place(val id: String, val name: String, val lat: Double, val lng: Double) {
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("lat", lat).put("lng", lng)
+    fun toMap(): Map<String, Any?> = mapOf("id" to id, "name" to name, "lat" to lat, "lng" to lng)
+
+    companion object {
+        fun fromJson(o: JSONObject) = Place(o.optString("id"), o.optString("name"), o.optDouble("lat"), o.optDouble("lng"))
+        fun fromMap(m: Map<*, *>): Place? {
+            val lat = (m["lat"] as? Number)?.toDouble() ?: return null
+            val lng = (m["lng"] as? Number)?.toDouble() ?: return null
+            return Place(m["id"] as? String ?: UUID.randomUUID().toString(), m["name"] as? String ?: "", lat, lng)
+        }
+    }
+}
+
+/** Assumptions for the cost and mortgage calculator, shared by the hunt. */
+data class CostSettings(
+    val equity: Long = 0,
+    val rate: Double = 4.8,
+    val years: Int = 25,
+    val singleHome: Boolean = true,
+    val lawyerPct: Double = 0.5,
+    val brokerPct: Double = 2.0,
+) {
+    fun toJson(): JSONObject = JSONObject().put("equity", equity).put("rate", rate).put("years", years)
+        .put("singleHome", singleHome).put("lawyerPct", lawyerPct).put("brokerPct", brokerPct)
+    fun toMap(): Map<String, Any?> = mapOf(
+        "equity" to equity, "rate" to rate, "years" to years, "singleHome" to singleHome, "lawyerPct" to lawyerPct, "brokerPct" to brokerPct,
+    )
+
+    companion object {
+        fun fromJson(o: JSONObject?) = if (o == null) CostSettings() else CostSettings(
+            o.optLong("equity"), o.optDouble("rate", 4.8), o.optInt("years", 25), o.optBoolean("singleHome", true),
+            o.optDouble("lawyerPct", 0.5), o.optDouble("brokerPct", 2.0),
+        )
+        fun fromMap(m: Map<*, *>?) = if (m == null) CostSettings() else CostSettings(
+            (m["equity"] as? Number)?.toLong() ?: 0,
+            (m["rate"] as? Number)?.toDouble() ?: 4.8,
+            (m["years"] as? Number)?.toInt() ?: 25,
+            m["singleHome"] as? Boolean ?: true,
+            (m["lawyerPct"] as? Number)?.toDouble() ?: 0.5,
+            (m["brokerPct"] as? Number)?.toDouble() ?: 2.0,
+        )
     }
 }

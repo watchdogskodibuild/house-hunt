@@ -14,7 +14,15 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.househunt.app.data.Backup
+import com.househunt.app.data.Comment
+import com.househunt.app.data.CostSettings
 import com.househunt.app.data.House
+import com.househunt.app.data.HouseFile
+import com.househunt.app.data.Place
+import com.househunt.app.notify.NewItemsWorker
+import com.househunt.app.notify.Notify
+import com.househunt.app.notify.VisitAlarms
 import com.househunt.app.data.HouseRepository
 import com.househunt.app.sync.HuntSync
 import com.househunt.app.sync.SyncState
@@ -31,6 +39,9 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
     val sync = HuntSync(app, repo, viewModelScope)
 
     val houses: StateFlow<List<House>> = repo.houses
+    val comments: StateFlow<List<Comment>> = repo.comments
+    val places: StateFlow<List<Place>> = repo.places
+    val cost: StateFlow<CostSettings> = repo.cost
     val syncState: StateFlow<SyncState> = sync.state
 
     var loaded by mutableStateOf(false)
@@ -45,9 +56,17 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
             loaded = true
             sync.start()
         }
-        // Find map positions for houses whose address is new or changed.
+        // Find map positions for houses whose address is new or changed; keep visit reminders in step.
         viewModelScope.launch {
-            houses.collect { list -> locateMissing(list) }
+            houses.collect { list ->
+                VisitAlarms.sync(getApplication(), list)
+                locateMissing(list)
+            }
+        }
+        Notify.ensureChannels(app)
+        if (sync.state.value.code != null) NewItemsWorker.schedule(app)
+        viewModelScope.launch {
+            sync.state.collect { if (it.code != null) NewItemsWorker.schedule(getApplication()) }
         }
     }
 
@@ -116,6 +135,76 @@ class HouseViewModel(app: Application) : AndroidViewModel(app) {
             best
         }.getOrNull()
     }
+
+    // ---------- Comments ----------
+
+    fun addComment(houseId: String, text: String) {
+        if (text.isBlank()) return
+        viewModelScope.launch { repo.addComment(houseId, text) }
+    }
+
+    fun deleteComment(c: Comment) {
+        viewModelScope.launch { repo.deleteComment(c) }
+    }
+
+    // ---------- Places and cost assumptions ----------
+
+    fun savePlaces(list: List<Place>) {
+        viewModelScope.launch { repo.setMeta(list, repo.cost.value) }
+    }
+
+    fun saveCost(c: CostSettings) {
+        viewModelScope.launch { repo.setMeta(repo.places.value, c) }
+    }
+
+    /** Finds an address for a new place. */
+    @Suppress("DEPRECATION")
+    suspend fun findAddress(text: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+        parseCoordinates(text)?.let { return@withContext it }
+        if (!Geocoder.isPresent()) return@withContext null
+        runCatching {
+            Geocoder(getApplication(), Locale("iw", "IL")).getFromLocationName(text, 1, 29.4, 34.2, 33.4, 35.95)
+                ?.firstOrNull()?.let { it.latitude to it.longitude }
+        }.getOrNull()
+    }
+
+    // ---------- Documents ----------
+
+    fun docFile(f: HouseFile): File = repo.docFile(f)
+
+    suspend fun importDoc(uri: Uri): HouseFile? = repo.importDoc(uri)
+
+    /** Makes sure the document is on this phone (downloading it if a partner attached it). */
+    suspend fun ensureDoc(f: HouseFile): Boolean = repo.docFile(f).exists() || sync.downloadDoc(f)
+
+    fun docShareUri(f: HouseFile): Uri {
+        val app = getApplication<Application>()
+        return FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", repo.docFile(f))
+    }
+
+    // ---------- Export and backup ----------
+
+    /** A spreadsheet of all houses (opens in Excel / Google Sheets). */
+    suspend fun exportCsv(): Uri = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+        val f = File(dir, "House-Hunt.csv")
+        f.writeText("\uFEFF" + Backup.csv(houses.value, places.value), Charsets.UTF_8)
+        FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", f)
+    }
+
+    /** One file with everything: houses, photos, documents, comments, places. */
+    suspend fun exportBackup(): Uri = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+        val date = java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
+        val f = File(dir, "House-Hunt-backup-$date.zip")
+        Backup.write(app.filesDir, f)
+        FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", f)
+    }
+
+    /** Adds what's in a backup file. Nothing here is removed; newer versions win. Returns how many houses were added or updated. */
+    suspend fun restoreBackup(uri: Uri): Int = repo.restoreBackup(uri)
 
     /** Saves a position the user picked by hand. It stays until the address changes. */
     fun setManualLocation(house: House, lat: Double, lng: Double) {

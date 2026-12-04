@@ -29,8 +29,11 @@ object PhotoEvents {
 
 /** A change made on this phone that the sync should send out. */
 sealed interface LocalChange {
-    data class Saved(val house: House, val removedPhotos: List<String>) : LocalChange
+    data class Saved(val house: House, val removedPhotos: List<String>, val removedFiles: List<HouseFile> = emptyList()) : LocalChange
     data class Deleted(val house: House) : LocalChange
+    data class CommentAdded(val comment: Comment) : LocalChange
+    data class CommentDeleted(val comment: Comment) : LocalChange
+    data class MetaChanged(val places: List<Place>, val cost: CostSettings, val at: Long) : LocalChange
 }
 
 /**
@@ -41,6 +44,22 @@ class HouseRepository(private val context: Context) {
 
     private val dataFile = File(context.filesDir, "houses.json")
     val photoDir: File = File(context.filesDir, "photos").apply { mkdirs() }
+    val docDir: File = File(context.filesDir, "docs").apply { mkdirs() }
+    private val commentsFile = File(context.filesDir, "comments.json")
+    private val metaFile = File(context.filesDir, "meta.json")
+
+    private val _comments = MutableStateFlow<List<Comment>>(emptyList())
+    val comments: StateFlow<List<Comment>> = _comments.asStateFlow()
+
+    private val _places = MutableStateFlow<List<Place>>(emptyList())
+    val places: StateFlow<List<Place>> = _places.asStateFlow()
+
+    private val _cost = MutableStateFlow(CostSettings())
+    val cost: StateFlow<CostSettings> = _cost.asStateFlow()
+
+    /** When places/cost settings last changed, to settle which side wins when syncing. */
+    var metaAt: Long = 0L
+        private set
 
     private val _houses = MutableStateFlow<List<House>>(emptyList())
     val houses: StateFlow<List<House>> = _houses.asStateFlow()
@@ -56,6 +75,21 @@ class HouseRepository(private val context: Context) {
     fun find(id: String): House? = _houses.value.firstOrNull { it.id == id }
 
     suspend fun load() = withContext(Dispatchers.IO) {
+        runCatching {
+            if (commentsFile.exists()) {
+                val a = JSONArray(commentsFile.readText())
+                _comments.value = (0 until a.length()).map { Comment.fromJson(a.getJSONObject(it)) }
+            }
+        }
+        runCatching {
+            if (metaFile.exists()) {
+                val o = org.json.JSONObject(metaFile.readText())
+                val a = o.optJSONArray("places") ?: JSONArray()
+                _places.value = (0 until a.length()).map { Place.fromJson(a.getJSONObject(it)) }
+                _cost.value = CostSettings.fromJson(o.optJSONObject("cost"))
+                metaAt = o.optLong("at")
+            }
+        }
         mutex.withLock {
             if (!dataFile.exists()) {
                 _houses.value = emptyList()
@@ -82,14 +116,28 @@ class HouseRepository(private val context: Context) {
         val change = withContext(Dispatchers.IO) {
             mutex.withLock {
                 val old = _houses.value.firstOrNull { it.id == house.id }
+                val now = System.currentTimeMillis()
+                // Keep a record of every price the house has had.
+                val history = when {
+                    house.price == null -> house.priceHistory
+                    old == null -> house.priceHistory.ifEmpty { listOf(PricePoint(house.price, now)) }
+                    old.price != house.price -> {
+                        val base = old.priceHistory.ifEmpty { old.price?.let { listOf(PricePoint(it, old.createdAt)) }.orEmpty() }
+                        base + PricePoint(house.price, now)
+                    }
+                    else -> house.priceHistory.ifEmpty { listOf(PricePoint(house.price, old.createdAt)) }
+                }
                 val updated = house.copy(
-                    updatedAt = System.currentTimeMillis(),
+                    updatedAt = now,
                     updatedBy = userName,
                     addedBy = house.addedBy.ifBlank { old?.addedBy?.ifBlank { userName } ?: userName },
+                    priceHistory = history,
                 )
                 val removed = old?.photos?.filterNot { it in updated.photos }.orEmpty()
+                val removedFiles = old?.files?.filterNot { f -> updated.files.any { it.id == f.id } }.orEmpty()
                 write(updated, removed)
-                LocalChange.Saved(updated, removed)
+                removedFiles.forEach { docFile(it).delete() }
+                LocalChange.Saved(updated, removed, removedFiles)
             }
         }
         onLocalChange?.invoke(change)
@@ -131,6 +179,7 @@ class HouseRepository(private val context: Context) {
                 if (house != null) {
                     persist(_houses.value.filterNot { it.id == id })
                     house.photos.forEach { File(photoDir, it).delete() }
+                    house.files.forEach { docFile(it).delete() }
                 }
                 house
             }
@@ -152,6 +201,119 @@ class HouseRepository(private val context: Context) {
     private fun deleteUnusedPhotos(list: List<House>) {
         val used = list.flatMap { it.photos }.toSet()
         photoDir.listFiles()?.forEach { if (it.name !in used) it.delete() }
+        val usedDocs = list.flatMap { h -> h.files.map { it.id } }.toSet()
+        docDir.listFiles()?.forEach { if (it.name !in usedDocs) it.delete() }
+    }
+
+    // ---------- Comments ----------
+
+    suspend fun addComment(houseId: String, text: String) {
+        val c = Comment(UUID.randomUUID().toString(), houseId, userName, System.currentTimeMillis(), text.trim())
+        withContext(Dispatchers.IO) { mutex.withLock { saveComments(_comments.value + c) } }
+        onLocalChange?.invoke(LocalChange.CommentAdded(c))
+    }
+
+    suspend fun deleteComment(c: Comment) {
+        withContext(Dispatchers.IO) { mutex.withLock { saveComments(_comments.value.filterNot { it.id == c.id }) } }
+        onLocalChange?.invoke(LocalChange.CommentDeleted(c))
+    }
+
+    /** Comments that came from the shared hunt. */
+    suspend fun applyRemoteComments(upserts: List<Comment>, removedIds: Set<String>) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val map = _comments.value.associateBy { it.id }.toMutableMap()
+            upserts.forEach { map[it.id] = it }
+            removedIds.forEach { map.remove(it) }
+            saveComments(map.values.sortedBy { it.at })
+        }
+    }
+
+    private fun saveComments(list: List<Comment>) {
+        commentsFile.writeText(JSONArray(list.map { it.toJson() }).toString())
+        _comments.value = list
+    }
+
+    // ---------- Places + cost settings ----------
+
+    suspend fun setMeta(places: List<Place>, cost: CostSettings) {
+        val at = System.currentTimeMillis()
+        withContext(Dispatchers.IO) { mutex.withLock { saveMeta(places, cost, at) } }
+        onLocalChange?.invoke(LocalChange.MetaChanged(places, cost, at))
+    }
+
+    suspend fun applyRemoteMeta(places: List<Place>, cost: CostSettings, at: Long) = withContext(Dispatchers.IO) {
+        mutex.withLock { if (at > metaAt) saveMeta(places, cost, at) }
+    }
+
+    private fun saveMeta(places: List<Place>, cost: CostSettings, at: Long) {
+        metaFile.writeText(
+            org.json.JSONObject().put("places", JSONArray(places.map { it.toJson() })).put("cost", cost.toJson()).put("at", at).toString(),
+        )
+        _places.value = places
+        _cost.value = cost
+        metaAt = at
+    }
+
+    // ---------- Documents ----------
+
+    fun docFile(f: HouseFile): File = File(docDir, f.id)
+
+    /** Copies a picked document into private storage. */
+    suspend fun importDoc(uri: Uri): HouseFile? = withContext(Dispatchers.IO) {
+        runCatching {
+            val resolver = context.contentResolver
+            var name = "מסמך"
+            resolver.query(uri, null, null, null, null)?.use { c ->
+                val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
+            }
+            val mime = resolver.getType(uri) ?: "application/octet-stream"
+            val f = HouseFile(UUID.randomUUID().toString(), name, mime, 0)
+            resolver.openInputStream(uri)?.use { input -> docFile(f).outputStream().use { input.copyTo(it) } } ?: return@runCatching null
+            val size = docFile(f).length()
+            if (size > MAX_DOC) {
+                docFile(f).delete()
+                return@runCatching null
+            }
+            f.copy(size = size)
+        }.getOrNull()
+    }
+
+    suspend fun saveDocBytes(f: HouseFile, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val tmp = File(docDir, f.id + ".part")
+        tmp.writeBytes(bytes)
+        tmp.renameTo(docFile(f))
+    }
+
+    // ---------- Restore ----------
+
+    suspend fun restoreBackup(uri: Uri): Int {
+        val changed = withContext(Dispatchers.IO) {
+            context.contentResolver.openInputStream(uri)?.use { Backup.unpack(it, context.filesDir) } ?: return@withContext (emptyList<House>() to emptyList<Comment>())
+            val read = { name: String -> File(context.filesDir, "restore-$name").let { f -> if (f.exists()) f.readText().also { f.delete() } else null } }
+            val houses = read("houses.json")?.let { t -> JSONArray(t).let { a -> (0 until a.length()).map { House.fromJson(a.getJSONObject(it)) } } }.orEmpty()
+            val comments = read("comments.json")?.let { t -> JSONArray(t).let { a -> (0 until a.length()).map { Comment.fromJson(a.getJSONObject(it)) } } }.orEmpty()
+            val meta = read("meta.json")
+            mutex.withLock {
+                val changed = houses.filter { h -> val local = _houses.value.firstOrNull { it.id == h.id }; local == null || h.updatedAt > local.updatedAt }
+                changed.forEach { write(it, emptyList()) }
+                val newComments = comments.filter { c -> _comments.value.none { it.id == c.id } }
+                if (newComments.isNotEmpty()) saveComments((_comments.value + newComments).sortedBy { it.at })
+                if (meta != null && _places.value.isEmpty()) {
+                    runCatching {
+                        val o = org.json.JSONObject(meta)
+                        val a = o.optJSONArray("places") ?: JSONArray()
+                        saveMeta((0 until a.length()).map { Place.fromJson(a.getJSONObject(it)) }, CostSettings.fromJson(o.optJSONObject("cost")), System.currentTimeMillis())
+                    }
+                }
+                changed to newComments
+            }
+        }
+        // Share restored items with the hunt.
+        changed.first.forEach { onLocalChange?.invoke(LocalChange.Saved(it, emptyList())) }
+        changed.second.forEach { onLocalChange?.invoke(LocalChange.CommentAdded(it)) }
+        if (_places.value.isNotEmpty()) onLocalChange?.invoke(LocalChange.MetaChanged(_places.value, _cost.value, metaAt))
+        return changed.first.size
     }
 
     // ---------- Photo files ----------
@@ -270,5 +432,6 @@ class HouseRepository(private val context: Context) {
         // 1600px keeps photos sharp on a phone and small enough to share quickly.
         private const val MAX_DIM = 1600
         private const val SYNC_LIMIT = 900_000
+        const val MAX_DOC = 20L * 1024 * 1024
     }
 }
